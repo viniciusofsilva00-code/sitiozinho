@@ -72,7 +72,7 @@
   // s: escala no zoom 1; ay: linha do pixel que pisa no chão (centro do lote); grupo: mesmo fator para variantes
   const SPR = {
     grama: { s: 1, ay: 39 }, agua: { s: 1, ay: 39 }, terra: { s: 1, ay: 39 }, caminho: { s: 1, ay: 39 },
-    casa: { s: 1.45, ay: 92 }, estufa: { s: 1.25, ay: 88 }, cooperativa: { s: 1.45, ay: 84 }, moinho: { s: 1.3, ay: 97 },
+    casa: { s: 1.45, ay: 92 }, estufa: { s: 1.25, ay: 88 }, cooperativa: { s: 1.45, ay: 84 }, colmeia2: { s: 1.0, ay: 'a' }, celeiro2: { s: 1.6, ay: 'a' }, colmeia3: { s: 1.0, ay: 'a' }, celeiro3: { s: 1.6, ay: 'a' }, colmeia4: { s: 1.0, ay: 'a' }, celeiro4: { s: 1.6, ay: 'a' }, colmeia5: { s: 1.0, ay: 'a' }, celeiro5: { s: 1.6, ay: 'a' }, colmeia6: { s: 1.0, ay: 'a' }, celeiro6: { s: 1.6, ay: 'a' }, colmeia7: { s: 1.0, ay: 'a' }, celeiro7: { s: 1.6, ay: 'a' }, colmeia8: { s: 1.0, ay: 'a' }, celeiro8: { s: 1.6, ay: 'a' }, moinho: { s: 1.3, ay: 97 },
     trator: { s: 0.8, ay: 62 }, pomar: { s: 0.95, ay: 82 }, cerejeira: { s: 0.9, ay: 80 }, colmeia: { s: 0.85, ay: 40 },
     poco: { s: 0.85, ay: 52 }, espantalho: { s: 1.15, ay: 55 }, mata: { s: 1.05, ay: 84 }, coqueiro: { s: 1, ay: 90 }, arbusto: { s: 0.75, ay: 26 },
     cerca: { s: 1, ay: 34 }, vaca: { s: 0.95, ay: 51 }, galinha: { s: 0.72, ay: 39 }, porco: { s: 0.62, ay: 57 }, pintinho: { s: 0.55, ay: 26 },
