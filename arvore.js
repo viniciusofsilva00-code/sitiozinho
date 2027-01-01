@@ -110,6 +110,18 @@
    ['esp_mestre', 'Mestre de obras', 30000, ['esp_administrador'], 'Libera o Mestre de obras: evolui sozinho as construções quando custa menos de 10% do saldo.'],
    ['esp_gerente', 'Gerente geral', 150000, ['esp_mestre'], 'Libera o Gerente geral: os automáticos gastam até metade do saldo e trabalham 2× mais rápido.']]
     .forEach(([id, nome, custo, req, ef]) => G.push({ id, nome, custo, req, ef, ramo: 'esp' }));
+  // mecânicas novas: só se liberam com saberes (na virada de safra); cada run escolhe o que abrir primeiro
+  [['lib_cruza', 'Cruzamento de plantas', 3, 'lavoura', 'Libera a Estufa de cruzamento e as mutações entre canteiros vizinhos.'],
+   ['lib_enxertia', 'Enxertia', 3, 'pomar', 'Libera as frutas mutantes na Estufa de cruzamento.'],
+   ['lib_cozinha', 'Cozinha da vó', 2, 'f', 'Libera a Cozinha: colheitas viram receitas com efeitos fortes.'],
+   ['lib_chuva', 'Chuva de frutas', 2, 'k', 'Libera a chuva de frutas: de tempos em tempos, frutas caem do céu para você pegar.'],
+   ['lib_encomendas', 'Encomendas da cidade', 2, 'criacao', 'Libera as encomendas: metas com prazo e prêmio.']]
+    .forEach(([id, nome, custo, ramo, ef]) => G.push({ id, nome, custo, req: ['raiz'], ef, ramo, lib: true }));
+  // pomar: frutas valendo mais, espécies mais cedo, enxertos fortes
+  [1.5, 1.5, 1.6, 1.8, 2].forEach((m, t) => G.push({ id: `fru${t + 1}`, nome: `Fruticultura ${ROMANO[t]}`, custo: Math.round(8 * Math.pow(7, t)), req: [t ? `fru${t}` : 'raiz'], ef: `Frutas valem x${String(m).replace('.', ',')}.`, fx: [{ k: 'fruta', m }], ramo: 'pomar' }));
+  G.push({ id: 'po_cedo', nome: 'Pomar precoce', custo: 40, req: ['fru1'], ef: 'Cada espécie de fruta se libera 3 níveis de pomar antes.', ramo: 'pomar' });
+  G.push({ id: 'po_enxerto', nome: 'Enxerto forte', custo: 60, req: ['lib_enxertia'], ef: 'Frutas mutantes pegam 50% mais na estufa.', fx: [{ k: 'cruzafruta', m: 1.5 }], ramo: 'pomar' });
+  G.push({ id: 'po_cesto', nome: 'Cesto de feira', custo: 150, req: ['fru2'], ef: 'O que não cabe no paiol vai para a feira por 80% do preço, em vez de 50%.', ramo: 'pomar' });
   const ramo = id => /^(raiz|tronco|forquilha|copa|ninho|flor)$/.test(id) ? 'base' : /^c\d/.test(id) ? 'fama' : id[0];
   G.forEach(g => { g.ramo = g.ramo || ramo(g.id); });
   const RAMOS = [
@@ -127,7 +139,20 @@
     { id: 'obras', nome: 'Obras', desc: 'Evoluir fica mais barato.', ic: 'i_evoluir' },
     { id: 'coop', nome: 'Cooperativas', desc: 'Juntam dois ramos e multiplicam tudo.', ic: 'cooperativa' },
     { id: 'esp', nome: 'Especiais', desc: 'Funcionários especiais e automações.', ic: 'i_func' },
+    { id: 'pomar', nome: 'Pomar', desc: 'Frutas, espécies e enxertos.', ic: 'fr_laranja' },
   ];
-  const API = { GALHOS: G, RAMOS, porId: Object.fromEntries(G.map(g => [g.id, g])) };
+  // caminhos: o centro é plantio e produção; 8 ramificações saem dele (cima, diagonais, lados e baixo)
+  const CAMINHOS = [
+    { id: 'centro', nome: 'Plantio e produção', curto: 'Centro', desc: 'O começo de tudo: produção geral e a roça.', ramos: ['base', 't'], ic: 'i_arvore' },
+    { id: 'n', seta: '↑', nome: 'Gente e automação', curto: 'Automação', desc: 'Funcionários especiais, começo rápido e descanso.', ramos: ['esp', 'h', 'o'], ic: 'i_func' },
+    { id: 'ne', seta: '↗', nome: 'Mãos e sorte', curto: 'Mãos', desc: 'O toque vale mais; joaninhas e sorte.', ramos: ['m', 's'], ic: 'i_luva' },
+    { id: 'e', seta: '→', nome: 'Criação', curto: 'Criação', desc: 'Bichos, cercados e encomendas da cidade.', ramos: ['criacao'], ic: 'vaca' },
+    { id: 'se', seta: '↘', nome: 'Obras e fama', curto: 'Obras', desc: 'Construções, cooperativas e fitas.', ramos: ['obras', 'coop', 'fama'], ic: 'i_evoluir' },
+    { id: 's', seta: '↓', nome: 'Pomar e clima', curto: 'Pomar', desc: 'Frutas, frutas mutantes e chuva de frutas.', ramos: ['pomar', 'k'], ic: 'fr_laranja' },
+    { id: 'sw', seta: '↙', nome: 'Pesca', curto: 'Pesca', desc: 'Lago, peixes, iscas e o Pescador.', ramos: ['pesca'], ic: 'i_pesca' },
+    { id: 'w', seta: '←', nome: 'Lavoura e mutações', curto: 'Lavoura', desc: 'Plantas mais fortes e cruzamento de plantas.', ramos: ['lavoura'], ic: 'abobora' },
+    { id: 'nw', seta: '↖', nome: 'Paiol e cozinha', curto: 'Cozinha', desc: 'Paiol maior, vendas e a Cozinha da vó.', ramos: ['f'], ic: 'i_paiol' },
+  ];
+  const API = { GALHOS: G, RAMOS, CAMINHOS, porId: Object.fromEntries(G.map(g => [g.id, g])) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ARVORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
