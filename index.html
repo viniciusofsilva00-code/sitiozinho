@@ -127,6 +127,8 @@ h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0;line-height:1.05}
 .barra-obras{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:30;display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--perg,#fff6dc);box-shadow:0 0 0 3px var(--ol),0 4px 0 3px #0004;font:800 14px/1.2 "Baloo 2",Nunito,sans-serif;color:var(--ol)}
 .barra-obras .grande{flex:0 0 auto;min-height:40px;padding:0 16px}
 body.obras .hud,body.obras .barra,body.obras .extras,body.obras .buffs,body.obras .radio,body.obras .ceu,body.obras .fervor{display:none!important}
+body.arar .hud,body.arar .barra,body.arar .extras,body.arar .buffs,body.arar .radio,body.arar .ceu,body.arar .fervor,body.arar .bt-semente{display:none!important}
+body.arar .zoom{top:var(--obras-top,calc(112px + var(--topo)))}
 .dlg-carta{background:none;box-shadow:none;border:0;padding:0;max-width:min(92vw,420px)}
 .dlg-carta .papel{background:#fbf1d4 repeating-linear-gradient(#fbf1d4 0 27px,#e8d9b0 27px 28px);padding:26px 24px 18px;box-shadow:0 0 0 3px #6b4a2a,0 10px 0 3px #0005;transform:rotate(-1.2deg);animation:carta .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes carta{from{transform:translateY(40px) rotate(-6deg) scale(.8);opacity:0}}
@@ -332,7 +334,7 @@ body.obras .bt-semente{display:none}
 .fervor{top:calc(108px + var(--topo))}
 .buffs{top:calc(140px + var(--topo))}
 .zoom{top:calc(80px + var(--topo));gap:14px}
-.extras{top:calc(226px + var(--topo));gap:14px}
+.extras{top:calc(292px + var(--topo));gap:14px}
 dialog>.cab,dialog>.abas{flex-shrink:0}
 body.obras .zoom{top:var(--obras-top,calc(112px + var(--topo)))}
 .barra-obras .txt-curto{display:none}
@@ -360,6 +362,7 @@ body.obras #avisos{top:calc(120px + var(--topo))}
   <symbol id="s-mudo" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2412"/><path d="M16 9l6 6M22 9l-6 6" stroke="#3b2412" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="s-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#3b2412" stroke-width="2.5" stroke-linecap="round"/></symbol>
   <symbol id="s-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#3b2412" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="s-tudo" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke="#3b2412" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="s-menos" viewBox="0 0 24 24"><path d="M5 12h14" stroke="#3b2412" stroke-width="3" stroke-linecap="round"/></symbol>
  </defs>
 </svg>
@@ -374,13 +377,14 @@ body.obras #avisos{top:calc(120px + var(--topo))}
  <button class="ibtn" id="btMenu" aria-label="Menu da fazenda"><svg><use href="#s-menu"/></svg></button>
 </header>
 <button class="bt-semente" id="btTroca" aria-label="Trocar a semente do Plantar tudo" title="Trocar semente" hidden><span class="grao"><img class="pxi" src="img/i_semente2.png" alt=""><img class="pxi sem-atual" id="icTroca" src="img/rabanete.png" alt=""></span><span class="rot">Semente</span></button>
+<div class="barra-obras" id="barraArar" hidden><span id="txtArar">Toque na grama para arar um canteiro.</span><button class="grande" id="btArarOk">Pronto</button></div>
 <div class="barra-obras" id="barraObras" hidden><span class="txt-longo">Arraste qualquer construção, cercado ou enfeite. Toque num e use Girar para virar.</span><span class="txt-curto">Arraste para mover</span><button class="grande sec" id="btDesfazer" disabled aria-label="Desfazer a última mudança" title="Desfazer">↶</button><button class="grande sec" id="btGirar" disabled>↻ Girar</button><button class="grande" id="btObrasOk">Pronto</button></div>
 <div class="radio" hidden><span id="radio"></span></div>
 <div class="fervor vazio" title="Embalo: toque rápido"><i id="fervor"></i></div>
 <div class="ceu" id="ceu" aria-hidden="true"><i id="ceuIc"></i><span id="ceuTx"></span></div>
 <div class="buffs" id="buffs"></div>
 <div class="extras"><button class="xbtn" id="btVirada" hidden><img class="pxi" src="img/i_semente.png" alt=""><span id="txtVirada">Virada</span><i class="xprog"><b id="barVirada"></b></i></button><button class="xbtn" id="btObras" hidden><img class="pxi" src="img/i_martelo.png" alt=""><span>Obras</span></button><button class="xbtn" id="btCozinha"><img class="pxi" src="img/i_panela.png" alt=""><span>Cozinha</span></button><button class="xbtn" id="btFeira"><img class="pxi" src="img/caminhao.png" alt=""><span id="txtFeira">Feira</span></button></div>
-<div class="zoom"><button class="ibtn" id="zMais" aria-label="Aproximar"><svg><use href="#s-mais"/></svg></button><button class="ibtn" id="zMenos" aria-label="Afastar"><svg><use href="#s-menos"/></svg></button></div>
+<div class="zoom"><button class="ibtn" id="zMais" aria-label="Aproximar"><svg><use href="#s-mais"/></svg></button><button class="ibtn" id="zMenos" aria-label="Afastar"><svg><use href="#s-menos"/></svg></button><button class="ibtn" id="zTudo" aria-label="Ver a fazenda toda" title="Ver a fazenda toda"><svg><use href="#s-tudo"/></svg></button></div>
 
 <nav class="barra">
  <button class="bt" id="btColher"><img class="pxi " src="img/i_cesto.png" alt="">Colher tudo<span class="cont" id="contProntos" hidden></span></button>
@@ -480,9 +484,9 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=33"></script>
-<script src="arvore.js?v=33"></script>
-<script src="desenho.js?v=33"></script>
-<script src="jogo.js?v=33"></script>
+<script src="economia.js?v=35"></script>
+<script src="arvore.js?v=35"></script>
+<script src="desenho.js?v=35"></script>
+<script src="jogo.js?v=35"></script>
 </body>
 </html>
