@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Sitiozinho</title>
+<link rel="icon" href="img/i_estrela.png">
+<meta name="claude:search" content="Jogo incremental de fazenda em visão isométrica no navegador: toque nos bichos, na casa e nos canteiros para ganhar moedas, compre galinhas, porcos, vacas, pés de fruta, estufas e moinhos que aparecem no terreno e produzem sozinhos, e plante sementes que crescem em tempo real. Grama verde viva, canteiros marrons e loja de madeira. Fazendinha de rede social com a dinâmica de um clicker, com renascimento e árvore de melhorias.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--madeira:#c98a4b;--madeira2:#7a4a22;--creme:#fff6e3;--ink:#3b2412;--ouro:#ffc631;--verde:#4caf2b;--verde2:#2f7d18}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#2f7d18;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0;line-height:1.05}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+/* HUD topo, inspirado na barra das fazendinhas: estrela de nível + moedas */
+.hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;pointer-events:none}
+.hud>*{pointer-events:auto}
+.nivel{display:flex;align-items:center;gap:6px;background:#fff8;border:3px solid var(--madeira2);border-radius:99px;padding:2px 10px 2px 2px;backdrop-filter:blur(3px)}
+.estrela{width:38px;height:38px;display:grid;place-items:center;position:relative;flex:none}
+.estrela svg{position:absolute;inset:0;width:100%;height:100%}
+.estrela b{position:relative;font-family:"Baloo 2";font-size:16px;color:#5b3516}
+.xp{width:70px;height:10px;border-radius:9px;background:#0003;overflow:hidden}
+.xp i{display:block;height:100%;background:linear-gradient(90deg,#8fe04a,#4caf2b)}
+.moedas{margin:0 auto;display:flex;flex-direction:column;align-items:center;background:var(--creme);border:3px solid var(--madeira2);border-radius:16px;padding:2px 14px;box-shadow:0 3px 0 var(--madeira2)}
+.moedas b{display:flex;align-items:center;gap:6px;font-family:"Baloo 2";font-size:24px;line-height:1.1;white-space:nowrap}
+.moedas small{font-weight:800;font-size:13px;opacity:.85;white-space:nowrap}
+.ibtn{color:var(--ink);font-weight:800;font-size:18px;width:44px;height:44px;border-radius:12px;border:3px solid var(--madeira2);background:var(--creme);display:grid;place-items:center;flex:none;box-shadow:0 3px 0 var(--madeira2)}
+.ibtn svg{width:24px;height:24px}
+.ceu{position:fixed;left:50%;transform:translateX(-50%);top:calc(76px + env(safe-area-inset-top));display:flex;align-items:center;gap:6px;background:#2a1a0ecc;color:#fff3d6;border-radius:99px;padding:2px 10px 2px 6px;font:700 12px "Baloo 2",Nunito,sans-serif;pointer-events:none;white-space:nowrap}
+.ceu i{width:14px;height:14px;border-radius:50%;background:#ffd84a;box-shadow:0 0 6px #ffd84a}
+.ceu.noite i{background:transparent;box-shadow:inset -4px -1px 0 0 #fff3b0}
+.ceu.noite{background:#1c2450dd;color:#e8f0ff}
+.buffs{position:fixed;left:10px;top:calc(64px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.buff{background:#fffd;border:2px solid var(--madeira2);border-radius:99px;padding:2px 10px;font-weight:800;font-size:14px}
+.zoom{position:fixed;right:10px;top:calc(70px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+/* barra de baixo */
+.barra{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;align-items:flex-end;padding:8px 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+.barra>*{pointer-events:auto}
+.bt{min-height:52px;min-width:64px;padding:4px 10px;border-radius:14px;border:3px solid var(--madeira2);background:var(--creme);font-weight:800;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 4px 0 var(--madeira2);line-height:1.1}
+.bt svg{width:26px;height:26px}
+.bt.loja{background:linear-gradient(#ffd85a,#f5a716);min-width:86px;font-family:"Baloo 2";font-size:20px}
+.bt .cont{position:absolute;margin:-30px 0 0 44px;background:#d9412b;color:#fff;border-radius:99px;font-size:12px;padding:0 6px;border:2px solid #fff}
+.bt[disabled]{opacity:.55}
+.aviso{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:var(--creme);border:3px solid var(--madeira2);border-radius:14px;padding:6px 14px;font-family:"Baloo 2";font-weight:800;font-size:20px;z-index:7;animation:aviso 2.4s ease forwards;white-space:nowrap;pointer-events:none;box-shadow:0 3px 0 var(--madeira2)}
+@keyframes aviso{0%{transform:translate(-50%,-20px);opacity:0}12%,80%{transform:translate(-50%,0);opacity:1}100%{opacity:0}}
+.dica-ini{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#3b2412e6;color:#fff6e3;border-radius:14px;padding:8px 14px;font-weight:800;font-size:15px;max-width:92vw;text-align:center;pointer-events:none}
+/* diálogos em madeira */
+dialog{border:4px solid var(--madeira2);border-radius:18px;background:var(--creme);color:var(--ink);padding:0;max-width:min(560px,96vw);width:100%;max-height:86vh;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#1d2a0c88}
+.cab{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(var(--madeira),#b87a3e);color:var(--creme);border-bottom:4px solid var(--madeira2)}
+.cab h2{font-size:26px;text-shadow:0 2px 0 var(--madeira2);margin-right:auto}
+.corpo{padding:10px 12px 14px;overflow:auto}
+.abas{display:flex;gap:6px;padding:8px 10px;background:#f3dfb8;border-bottom:3px solid var(--madeira);flex-wrap:wrap}
+.abas button{flex:1;min-height:42px;border-radius:12px;border:3px solid var(--madeira2);background:var(--creme);font-weight:800;font-size:14px}
+.abas button[aria-selected=true]{background:var(--ouro)}
+.lista{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:14px;border:3px solid var(--madeira);background:#fff;min-height:68px;width:100%}
+.item canvas{width:56px;height:56px}
+.item[disabled]{opacity:.5;cursor:not-allowed}
+.item .nome{font-weight:800;font-size:17px;display:block}
+.item .sub{font-size:13px;opacity:.85;display:block}
+.item .preco{font-weight:800;display:flex;align-items:center;gap:4px}
+.item .qtd{font-family:"Baloo 2";font-size:28px;font-weight:800;color:var(--madeira);text-align:right}
+.item.pode{border-color:var(--verde);box-shadow:0 3px 0 var(--verde2)}
+.mini{width:18px;height:18px;flex:none}
+.lote{display:flex;gap:6px;margin-bottom:8px}
+.lote button{min-height:36px;padding:0 12px;border-radius:10px;border:2px solid var(--madeira2);background:#fff;font-weight:800}
+.lote button[aria-pressed=true]{background:var(--ouro)}
+.vazio{padding:16px;text-align:center;opacity:.8}
+.fitas{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;margin-top:10px}
+.fita{aspect-ratio:1;border-radius:12px;border:2px solid var(--madeira);display:grid;place-items:center;background:#fff;padding:4px}
+.fita.nao{filter:grayscale(1);opacity:.35}
+.fita svg{width:80%;height:80%}
+.dica{font-size:14px;opacity:.9}
+.grande{min-height:48px;padding:0 18px;border-radius:12px;border:3px solid var(--madeira2);background:var(--ouro);font-weight:800;font-size:17px;box-shadow:0 3px 0 var(--madeira2)}
+.grande.sec{background:#fff}
+.grande[disabled]{opacity:.5}
+.linha{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+a.grande{display:inline-grid;place-items:center;text-decoration:none;color:var(--ink)}
+.arvore{position:relative;aspect-ratio:3/4;max-height:56vh;margin:8px auto 0;background:radial-gradient(ellipse at 50% 35%,#cfeaa4 0,#cfeaa400 60%),linear-gradient(#e6f6ff,#fff6e3 70%,#d8b98a);border-radius:14px;border:3px solid var(--madeira)}
+.arvore svg{position:absolute;inset:0;width:100%;height:100%}
+.galho{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #5b3516;background:#e9dcc3;font-weight:800;padding:0}
+.galho.livre{background:#fff;border-color:var(--verde)}
+.galho.pode{background:var(--ouro);border-color:var(--verde);animation:brilho 1.2s infinite}
+.galho.comprado{background:#4fae36;border-color:#2f6d1c}
+.galho.trancado{opacity:.55}
+.galho::after{content:"";position:absolute;inset:-6px}
+@keyframes brilho{50%{box-shadow:0 0 0 5px #ffc63188}}
+
+/* ===== visual pixel (rodadas de design) ===== */
+:root{--ol:#3b2412;--px:"Pixelify Sans","Baloo 2",Nunito,sans-serif;--perg:#fbefd2;--perg2:#f0dcae}
+.nivel,.moedas,.ibtn,.bt,.aviso,.abas button,.item,.lote button,.grande,.fita,.buff,dialog{border:none!important;border-radius:0!important;box-shadow:-4px 0 0 0 var(--ol),4px 0 0 0 var(--ol),0 -4px 0 0 var(--ol),0 4px 0 0 var(--ol),inset 0 -4px 0 0 #0000001f,inset 0 3px 0 0 #ffffff80,0 9px 0 0 #00000038}
+.nivel{background:var(--perg);backdrop-filter:none;padding:2px 12px 2px 4px;margin:4px}
+.cab h2,.bt.loja,h2,h3,.item .nome{font-family:var(--px);font-weight:700;letter-spacing:.5px}
+.estrela b,.moedas b,.item .qtd,.item .preco,.bt .cont{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;letter-spacing:0}
+.moedas{background:var(--perg)}
+.moedas b{font-size:26px}
+.xp{border-radius:0;height:12px;background:#5b3a1e;box-shadow:inset 0 2px 0 #0005}
+.xp i{background:repeating-linear-gradient(90deg,#8fe04a 0 6px,#74c93a 6px 8px)}
+.ibtn,.bt{background:var(--perg);margin:4px}
+.ibtn:active,.bt:active,.item:active:not([disabled]),.grande:active{transform:translateY(3px)}
+.bt{font-size:13px;min-width:74px;gap:2px}
+.bt.loja{background:linear-gradient(#ffe07a 0 50%,#f8b92a 50%);font-size:22px;min-width:96px;min-height:60px}
+.bt .cont{border-radius:0;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ol);border:none;font-family:var(--px);margin:-34px 0 0 50px}
+.aviso{background:var(--perg);font-family:var(--px);font-weight:700}
+.buff{background:var(--perg);margin:4px;font-family:var(--px);font-weight:500}
+dialog{background:var(--perg);margin:auto;overflow:visible}
+dialog[open]{display:flex}
+dialog>*{overflow:hidden}
+.cab{background:repeating-linear-gradient(0deg,#c98a4b 0 10px,#b97a3c 10px 12px);border-bottom:4px solid var(--ol)}
+.cab h2{font-size:28px;text-shadow:2px 2px 0 var(--ol),0 2px 0 var(--ol)}
+.cab .ibtn{background:#e8563f;color:#fff;font-family:var(--px)}
+.abas{background:var(--perg2);border-bottom:4px solid var(--ol);padding:10px 12px 12px;gap:10px}
+.abas button{background:var(--perg);margin:4px 2px}
+.abas button[aria-selected=true]{background:linear-gradient(#ffe07a 0 50%,#f8b92a 50%)}
+.corpo{scrollbar-color:#b97a3c var(--perg2)}
+.lista{gap:14px;padding:4px}
+.item{background:#fffaf0;margin:0 4px;grid-template-columns:64px minmax(0,1fr) auto}
+.item canvas{width:60px;height:60px;image-rendering:pixelated;background:#e8d3a4;box-shadow:inset 0 0 0 3px #c9a66b,inset 0 4px 0 3px #0000001a}
+.item.pode{background:#fffef6;box-shadow:-4px 0 0 0 #2f7d18,4px 0 0 0 #2f7d18,0 -4px 0 0 #2f7d18,0 4px 0 0 #2f7d18,inset 0 -4px 0 0 #4caf2b40,0 9px 0 0 #00000038}
+.item .nome{font-family:var(--px);font-weight:700;font-size:19px;letter-spacing:.3px}
+.item .qtd{color:#a0652d;font-size:30px;text-shadow:2px 2px 0 #f0dcae}
+.item .preco{font-size:16px}
+.item:not(.pode) .preco{color:#b0321f}
+.lote button,.grande{margin:4px}
+.lote button[aria-pressed=true],.grande{background:linear-gradient(#ffe07a 0 50%,#f8b92a 50%)}
+.grande.sec{background:var(--perg)}
+.fita{background:#fffaf0;margin:4px}
+.galho{border-radius:0;box-shadow:0 0 0 3px var(--ol);border:none}
+.galho.pode{animation:brilho 1.2s infinite}
+@keyframes brilho{50%{box-shadow:0 0 0 3px var(--ol),0 0 0 8px #ffc63188}}
+.arvore{border-radius:0;border:none;box-shadow:0 0 0 4px var(--ol);background:url(img/arvore_grande.png) center 60%/88% auto no-repeat,linear-gradient(#bfe6ff,#e8f6ff 45%,#d9f0b0 80%,#8fcf5a 80.5%,#79b948);image-rendering:pixelated;max-height:62vh;width:min(100%,430px)}
+.galho{width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%!important;font-family:var(--px);font-size:13px;color:#fff6e3;background:#6b4423;box-shadow:0 0 0 3px var(--ol),0 3px 0 3px #0005!important}
+.galho.livre{background:#fffaf0;color:var(--ol)}
+.galho.pode{background:#ffc631}
+.galho.comprado{background:#5cc23a;box-shadow:0 0 0 3px #1f5a10,0 0 0 6px #fff9!important}
+.galho.trancado{opacity:.8}
+.moedas.pulsa{animation:pulsa .18s ease}
+@keyframes pulsa{50%{transform:scale(1.08)}}
+.pxi{image-rendering:pixelated;width:28px;height:28px;object-fit:contain;vertical-align:middle}
+.pxi.mini{width:20px;height:20px}
+.estrela .pxi{position:absolute;inset:0;width:100%;height:100%}
+.bt .pxi{width:30px;height:30px}.bt.loja .pxi{width:34px;height:34px}
+.estrela b{color:#fff;font-size:15px;text-shadow:-2px 0 #5b3516,2px 0 #5b3516,0 -2px #5b3516,0 2px #5b3516,0 3px #5b3516}
+.estrela{width:42px;height:42px}
+.bt{position:relative}.troca{position:absolute;top:-12px;right:-12px;width:28px;height:28px;display:grid;place-items:center;background:#fffaf0;color:var(--ol);font-size:16px;font-weight:800;box-shadow:0 0 0 3px var(--ol)}
+.tag{font-family:Nunito;font-size:11px;background:#4caf2b;color:#fff;padding:1px 6px;vertical-align:middle}
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(#6cc447,#2e6d1b);transition:opacity .4s}
+#splash.some{opacity:0;pointer-events:none}
+#splash .placa{text-align:center;background:repeating-linear-gradient(0deg,#c98a4b 0 10px,#b97a3c 10px 12px);padding:14px 28px 18px;box-shadow:-4px 0 0 0 var(--ol),4px 0 0 0 var(--ol),0 -4px 0 0 var(--ol),0 4px 0 0 var(--ol),0 10px 0 0 #0004}
+#splash h1{font-family:var(--px);font-size:42px;margin:0;color:#fff6e3;text-shadow:3px 3px 0 var(--ol)}
+#splash p{margin:4px 0 0;font-weight:800;color:#fff6e3}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin:2px 4px 6px}.stats div{background:#fffaf0;padding:6px 10px;box-shadow:0 0 0 3px #c9a66b}.stats small{display:block;font-size:12px;opacity:.8}.stats b{font-family:"Baloo 2";font-size:17px;line-height:1.1}
+.fitas{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))!important}
+.item.oculto .nome,.item.oculto .sub{opacity:.55}
+.volta-ganho{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 8px;font-family:"Baloo 2";font-size:38px;color:#2f7d18;text-shadow:2px 2px 0 #fff}.volta-ganho .pxi{width:44px;height:44px}
+.volta-cant{background:#fffaf0;padding:6px 10px;box-shadow:0 0 0 3px #c9a66b}
+.buff{display:flex;align-items:center;gap:6px}.buff .pxi{width:22px;height:22px}
+.moedas.turbo small{color:#2f7d18}.moedas.turbo small::after{content:" ▲";}
+dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.92) translateY(10px);opacity:0}}
+@media (hover:hover){.bt:hover,.ibtn:hover,.item.pode:hover,.grande:hover,.abas button:hover{filter:brightness(1.06)}}
+.bt.chama{animation:chama 1.4s ease-in-out infinite}@keyframes chama{0%,70%,100%{transform:none}80%{transform:translateY(-5px)}90%{transform:translateY(0)}}
+.buff .bc{display:none;font-family:"Baloo 2";font-weight:800}
+@media (max-width:430px){.buff .bn{display:none}.buff .bc{display:inline}.buff{font-size:13px;padding:2px 8px}}
+.troca.novo{background:#ffc631;animation:brilho 1.2s infinite}
+.bt{height:60px}.bt.loja{height:68px}
+@media (max-width:430px){.xp{width:38px}.nivel{padding:2px 8px 2px 2px}.moedas{padding:2px 8px;flex:1;max-width:190px}.moedas b{font-size:22px}.moedas small{font-size:11px}.hud{gap:4px;padding-left:6px;padding-right:6px}.bt{min-width:0;flex:1;max-width:96px;font-size:12px}.barra{gap:6px}}
+.dica-ini{border-radius:0;box-shadow:0 0 0 4px #3b2412e6;width:min(340px,90vw);font-size:15px;line-height:1.35}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="s-moeda" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#e89b0c"/><circle cx="20" cy="18.5" r="15.5" fill="#ffc631"/><path d="M20 9v19M15 13h7a3.5 3.5 0 0 1 0 7h-4a3.5 3.5 0 0 0 0 7h7" stroke="#b86e00" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="s-estrela" viewBox="0 0 40 40"><path d="M20 2l5.3 11.6 12.7 1.4-9.5 8.6 2.7 12.5L20 29.8 8.8 36.1l2.7-12.5L2 15l12.7-1.4z" fill="#ffc631" stroke="#c98a0c" stroke-width="2.5" stroke-linejoin="round"/></symbol>
+  <symbol id="s-loja" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5z" fill="#d9412b"/><path d="M5 4l-2 5h4l1-5zM11 4v5h4l-1-5z" fill="#fff"/><rect x="4" y="9" width="16" height="11" fill="#c98a4b" stroke="#7a4a22" stroke-width="1.5"/><rect x="10" y="13" width="4" height="7" fill="#7a4a22"/></symbol>
+  <symbol id="s-cesto" viewBox="0 0 24 24"><path d="M4 10h16l-2 10H6z" fill="#c98a4b" stroke="#7a4a22" stroke-width="1.5"/><path d="M7 10c0-6 10-6 10 0" stroke="#7a4a22" stroke-width="2" fill="none"/><circle cx="9" cy="9" r="2.5" fill="#e0365d"/><circle cx="14" cy="8.5" r="2.5" fill="#f08a1c"/></symbol>
+  <symbol id="s-plantar" viewBox="0 0 24 24"><path d="M3 20h18" stroke="#7a4a22" stroke-width="3" stroke-linecap="round"/><path d="M12 19v-8" stroke="#3f8a23" stroke-width="2.5"/><path d="M12 12c-5 0-7-4-6-5 4 0 6 2 6 5zM12 11c4-1 6-5 5-6-4 .5-5.5 3-5 6z" fill="#5fbf35"/></symbol>
+  <symbol id="s-arvore" viewBox="0 0 24 24"><rect x="10.5" y="13" width="3" height="9" fill="#7a4a22"/><circle cx="12" cy="9" r="7" fill="#e9a7c8"/><circle cx="8" cy="11" r="4" fill="#f4c0da"/><circle cx="16" cy="11" r="4" fill="#d986b0"/></symbol>
+  <symbol id="s-fita" viewBox="0 0 64 64"><path d="M22 36l-8 26 10-5 6 7 4-26zM42 36l8 26-10-5-6 7-4-26z" fill="#2f8fd6"/><circle cx="32" cy="26" r="20" fill="#d9412b"/><circle cx="32" cy="26" r="13" fill="#ffc631" stroke="#fff" stroke-width="3"/></symbol>
+  <symbol id="s-semente" viewBox="0 0 64 64"><path d="M32 6c14 10 18 32 0 52C14 38 18 16 32 6z" fill="#c98a4b" stroke="#7a4a22" stroke-width="3"/><path d="M32 14c6 10 6 24 0 34" stroke="#ffe27a" stroke-width="3" fill="none"/></symbol>
+  <symbol id="s-som" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2412"/><path d="M16 8c2 2 2 6 0 8M18.5 5.5c3.5 3.5 3.5 9.5 0 13" stroke="#3b2412" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="s-mudo" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2412"/><path d="M16 9l6 6M22 9l-6 6" stroke="#3b2412" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="s-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#3b2412" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="s-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#3b2412" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="s-menos" viewBox="0 0 24 24"><path d="M5 12h14" stroke="#3b2412" stroke-width="3" stroke-linecap="round"/></symbol>
+ </defs>
+</svg>
+
+<div id="splash"><div class="placa"><img class="pxi" src="img/casa.png" alt="" style="width:128px;height:128px"><h1>Sitiozinho</h1><p>arando a terra…</p></div></div>
+<canvas id="tela" aria-label="Sua fazenda. Toque nos bichos, na casa e nos canteiros."></canvas>
+
+<header class="hud">
+ <div class="nivel" title="Nível da fazenda"><span class="estrela"><img class="pxi " src="img/i_estrela.png" alt=""><b id="nivel">1</b></span><span class="xp"><i id="xp" style="width:0%"></i></span></div>
+ <div class="moedas" id="hudMoedas" aria-live="off"><b><img class="pxi mini" src="img/moeda.png" alt="" style="width:24px;height:24px"><span id="saldo">0</span></b><small><span id="porSeg">0</span> por segundo</small></div>
+ <button class="ibtn" id="btSom" aria-label="Ligar ou desligar o som"><svg><use href="#s-som"/></svg></button>
+ <button class="ibtn" id="btMenu" aria-label="Menu da fazenda"><svg><use href="#s-menu"/></svg></button>
+</header>
+<div class="ceu" id="ceu" aria-hidden="true"><i id="ceuIc"></i><span id="ceuTx"></span></div>
+<div class="buffs" id="buffs"></div>
+<div class="zoom"><button class="ibtn" id="zMais" aria-label="Aproximar"><svg><use href="#s-mais"/></svg></button><button class="ibtn" id="zMenos" aria-label="Afastar"><svg><use href="#s-menos"/></svg></button></div>
+
+<nav class="barra">
+ <button class="bt" id="btColher"><img class="pxi " src="img/i_cesto.png" alt="">Colher tudo<span class="cont" id="contProntos" hidden></span></button>
+ <button class="bt loja" id="btLoja"><img class="pxi " src="img/i_loja.png" alt="">Loja<span class="cont" id="contLoja" hidden></span></button>
+ <button class="bt" id="btPlantar"><img class="pxi" id="icPlantar" src="img/rabanete.png" alt=""><span id="txtPlantar">Plantar tudo</span><span class="troca" id="btTroca" role="button" tabindex="0" aria-label="Trocar semente" title="Trocar semente">⇄</span></button>
+ <button class="bt" id="btArvore"><img class="pxi " src="img/i_arvore.png" alt="">Árvore</button>
+</nav>
+<div class="dica-ini" id="dicaIni">Toque nos canteiros e na casa para ganhar moedas. Compre bichos na Loja!</div>
+
+<dialog id="dlgLoja">
+ <div class="cab"><h2>Loja</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="abas" role="tablist"><button role="tab" aria-selected="true" data-aba="prod">Bichos</button><button role="tab" aria-selected="false" data-aba="cant">Canteiros</button><button role="tab" aria-selected="false" data-aba="melh">Melhorias <span id="contMelh"></span></button></div>
+ <div class="corpo"><div class="lote" id="lote"><button aria-pressed="true" data-n="1">x1</button><button aria-pressed="false" data-n="10">x10</button></div><div class="lista" id="lista"></div></div>
+</dialog>
+
+<dialog id="dlgSemente">
+ <div class="cab"><h2>Plantar</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="corpo"><p class="dica">Os canteiros crescem mesmo com o jogo fechado. Toque num canteiro crescendo para regar e adiantar.</p><div class="lista" id="listaSementes"></div></div>
+</dialog>
+
+<dialog id="dlgMenu">
+ <div class="cab"><h2>Sua fazenda</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="corpo">
+  <div id="estat" class="dica"></div>
+  <h3 style="margin-top:14px">Fitas da exposição <span id="contFitas"></span></h3>
+  <p class="dica">Cada fita dá +2% de produção.</p>
+  <div class="fitas" id="fitas"></div><p class="dica" id="fitaNome" aria-live="polite">Toque numa fita para ver o nome.</p>
+  <h3 style="margin-top:16px">Renascimento</h3>
+  <p class="dica" id="txtPrest"></p>
+  <div class="linha"><button class="grande" id="btPrest">Renascer</button></div>
+  <div class="linha"><button class="grande sec" id="btZerar">Apagar tudo e começar do zero</button></div>
+ </div>
+</dialog>
+
+<dialog id="dlgArvore">
+ <div class="cab"><h2>Árvore do Sítio</h2><button class="ibtn" id="btFechaArv" aria-label="Fechar">✕</button></div>
+ <div class="corpo"><p class="dica"><img class="pxi mini" src="img/i_semente.png" alt=""> <b id="sementesLivres">0</b> sementes crioulas para gastar. <span id="arvDica"></span></p>
+ <div class="arvore"><svg id="arvoreSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="galhos"></div></div>
+ <p id="galhoInfo" class="dica" aria-live="polite"></p><div class="linha"><button class="grande" id="btRecomecar">Recomeçar a safra</button></div></div>
+</dialog>
+
+<dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
+<dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
+
+<script src="economia.js?v=11"></script>
+<script src="arvore.js?v=11"></script>
+<script src="desenho.js?v=11"></script>
+<script src="jogo.js?v=11"></script>
+</body>
+</html>

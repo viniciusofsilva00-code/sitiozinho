@@ -1,0 +1,91 @@
+// Economia do Sitiozinho (nome provisório). Tudo aqui é PROVISÓRIO até a Etapa 5 (balanceamento).
+// Serve ao jogo (navegador) e à simulação (node: sim/simular.mjs).
+(function (raiz) {
+  const CRESC = 1.15; // cada unidade custa 15% a mais que a anterior
+
+  // Produtores: bichos e construções que aparecem na fazenda e produzem sozinhos.
+  // [id, nome, custo base, moedas/s base, frase, zona do mapa]
+  const PRODUTORES = [
+    ['pintinho', 'Pintinho', 15, 0.1, 'Pia o dia inteiro e cisca o que acha.', 'pasto'],
+    ['galinha', 'Galinha', 100, 1, 'Põe ovo, cisca e não reclama.', 'pasto'],
+    ['porco', 'Porco', 1100, 8, 'Come de tudo e engorda feliz.', 'pasto'],
+    ['vaca', 'Vaca', 12000, 47, 'Leite de manhã cedinho.', 'pasto'],
+    ['pomar', 'Pé de fruta', 130000, 260, 'Manga, goiaba e jabuticaba no pé.', 'pomar'],
+    ['colmeia', 'Colmeia', 1.4e6, 1400, 'Mel e abelha polinizando tudo.', 'pomar'],
+    ['estufa', 'Estufa', 2e7, 7800, 'Tomate até no inverno.', 'sede'],
+    ['moinho', 'Moinho', 3.3e8, 44000, 'Fubá fininho pro bolo.', 'sede'],
+    ['trator', 'Trator', 5.1e9, 260000, 'Ara em minutos o que levava o dia.', 'sede'],
+    ['cooperativa', 'Cooperativa', 7.5e10, 1.6e6, 'Junta a produção da vizinhança.', 'sede'],
+  ].map(([id, nome, custo, prod, frase, zona]) => ({ id, nome, custo, prod, frase, zona }));
+
+  // Melhorias por marco de quantidade: dobram a produção do produtor.
+  const MARCOS = [1, 5, 25, 50, 100, 150, 200];
+  const MULT_CUSTO_MARCO = [10, 50, 500, 5e4, 5e6, 5e8, 5e10];
+  const NOMES_MARCO = {
+    pintinho: ['Quirera fina', 'Lâmpada quentinha', 'Cercadinho', 'Mãe galinha', 'Pintinho amarelinho', 'Ninhada grande', 'Chocadeira de ouro'],
+    galinha: ['Milho quebrado', 'Poleiro novo', 'Galo cantador', 'Ninho de palha', 'Galinha caipira premiada', 'Galinheiro de tijolo', 'Galinheiro de luxo'],
+    porco: ['Lavagem caprichada', 'Chiqueiro limpo', 'Lama fresquinha', 'Porco caipira', 'Leitão premiado', 'Pocilga modelo', 'Rei do chiqueiro'],
+    vaca: ['Capim-elefante', 'Sino no pescoço', 'Ordenha à mão', 'Pasto rotacionado', 'Vaca mimosa', 'Música no curral', 'Curral modelo'],
+    pomar: ['Poda de inverno', 'Enxertia', 'Escada de madeira', 'Adubo de casca', 'Jabuticabeira centenária', 'Pomar consorciado', 'Fruta o ano inteiro'],
+    colmeia: ['Fumigador', 'Caixa nova', 'Rainha forte', 'Florada de laranjeira', 'Mel de aroeira', 'Apiário', 'Colmeia de ouro'],
+    estufa: ['Lona nova', 'Janela de ventilação', 'Hidroponia', 'Mudas selecionadas', 'Sombrite', 'Estufa dupla', 'Estufa inteligente'],
+    moinho: ['Pedra nova', 'Pá de madeira', 'Vento encanado', 'Peneira fina', 'Fubá mimoso', 'Moinho d’água', 'Moinho de ouro'],
+    trator: ['Pneu novo', 'Arado de disco', 'Cabine com rádio', 'Plantadeira', 'Trator azul', 'Colheitadeira', 'Piloto automático'],
+    cooperativa: ['Assembleia', 'Caminhão próprio', 'Selo de origem', 'Armazém', 'Exportação', 'Marca própria', 'Cooperativa estadual'],
+  };
+
+  // Sinergias: um produtor impulsiona outro (+5% por unidade do que impulsiona).
+  const SINERGIAS = [
+    ['soro', 'Soro do leite', 'vaca', 'porco', 15, 3e5, 'O soro engorda os porcos: +5% de porco por vaca.'],
+    ['esterco', 'Esterco de galinha', 'galinha', 'pomar', 15, 2e6, 'O esterco aduba o pomar: +5% de pé de fruta por galinha.'],
+    ['polinizacao', 'Abelhas no pomar', 'colmeia', 'pomar', 15, 3e7, 'As abelhas polinizam: +5% de pé de fruta por colmeia.'],
+    ['farelo', 'Farelo do moinho', 'moinho', 'galinha', 15, 4e9, 'O farelo vira ração: +5% de galinha por moinho.'],
+  ].map(([id, nome, de, para, req, custo, desc]) => ({ id, nome, de, para, req, custo, desc }));
+
+  // Melhorias do toque (clique em bichos e canteiros)
+  const TOQUE = [
+    ['luva', 'Luva de couro', 'toque x2', 100, 'toqueX', 2, { pintinho: 1 }],
+    ['chapeu', 'Chapéu de palha', 'toque x2', 500, 'toqueX', 2, { pintinho: 1 }],
+    ['calo', 'Mão calejada', 'toque rende +1% da produção por segundo', 1e4, 'toquePct', 0.01, { pintinho: 10 }],
+    ['botina', 'Botina', 'toque rende +1% da produção por segundo', 1e6, 'toquePct', 0.01, { pintinho: 25 }],
+    ['cesto', 'Cesto de vime', 'toque rende +1% da produção por segundo', 1e8, 'toquePct', 0.01, { pintinho: 50 }],
+    ['mutirao', 'Mutirão', 'toque rende +2% da produção por segundo', 1e10, 'toquePct', 0.02, { pintinho: 100 }],
+  ].map(([id, nome, efeito, custo, tipo, valor, req]) => ({ id, nome, efeito, custo, tipo, valor, req }));
+
+  // Canteiros (camada Mini Fazenda): arar mais canteiros custa cada vez mais.
+  const CANTEIRO = { inicial: 4, max: 64, custo: 40, cresc: 1.32 };
+  // Sementes com tempo real. Recompensa por canteiro = max(mínimo, produção/s × recompSeg).
+  // Com muitos canteiros, colher tudo rende algumas vezes a produção: jogar ativo rende mais que esperar.
+  const SEMENTES = [
+    { id: 'rabanete', nome: 'Rabanete', tempo: 30, custoSeg: 0.5, minimo: 5, recompSeg: 2, minRecomp: 15, nivel: 1, desc: 'Rápido. Bom pra quem está por perto.' },
+    { id: 'milho', nome: 'Milho', tempo: 180, custoSeg: 2, minimo: 20, recompSeg: 15, minRecomp: 90, nivel: 2, efeito: 'pamonha', desc: 'Na colheita: toque x3 por 60 s (pamonha!).' },
+    { id: 'abobora', nome: 'Abóbora', tempo: 900, custoSeg: 6, minimo: 150, recompSeg: 60, minRecomp: 700, nivel: 4, desc: 'Vale a espera de um cafezinho.' },
+    { id: 'girassol', nome: 'Girassol', tempo: 3600, custoSeg: 12, minimo: 1500, recompSeg: 180, minRecomp: 5000, nivel: 6, efeito: 'sol', desc: 'Na colheita: produção x2 por 10 min.' },
+    { id: 'jabuticaba', nome: 'Muda de jabuticaba', tempo: 4 * 3600, custoSeg: 30, minimo: 1.5e4, recompSeg: 600, minRecomp: 6e4, nivel: 8, desc: 'Plante antes de dormir.' },
+  ];
+  const REGA_SEG = 1; // cada toque num canteiro crescendo adianta 1 s
+
+  // Joaninha da sorte (análogo do cookie dourado)
+  const JOANINHA = { minSeg: 60, maxSeg: 180, fica: 12 };
+  const EFEITOS_JOANINHA = [
+    { id: 'farta', nome: 'Safra farta!', peso: 45 },
+    { id: 'sol', nome: 'Sol forte!', peso: 40, mult: 7, dur: 60 },
+    { id: 'mutirao', nome: 'Mutirão!', peso: 12, toque: 30, dur: 10 },
+    { id: 'chuva', nome: 'Chuva de moedas!', peso: 3, dur: 8 },
+  ];
+
+  // Renascimento: vender a safra e recomeçar com Sementes Crioulas.
+  const PRESTIGIO_DIV = 1e7;   // sementes = raiz cúbica(total na vida / 1e7)
+  const BONUS_SEMENTE = 0.02;  // +2% de produção por semente crioula
+  const BONUS_FITA = 0.02;     // +2% por fita (conquista)
+
+  const OFFLINE = { fracao: 0.5, maxHoras: 8 };
+
+  function custoUnit(p, possui) { return Math.ceil(p.custo * Math.pow(CRESC, possui)); }
+  function custoLote(p, possui, n) { let t = 0; for (let i = 0; i < n; i++) t += custoUnit(p, possui + i); return t; }
+  function custoCanteiro(qtd) { return Math.ceil(CANTEIRO.custo * Math.pow(CANTEIRO.cresc, Math.max(0, qtd - CANTEIRO.inicial))); }
+  function nivelPrestigio(total) { return Math.floor(Math.cbrt(total / PRESTIGIO_DIV)); }
+
+  const API = { CRESC, PRODUTORES, MARCOS, MULT_CUSTO_MARCO, NOMES_MARCO, SINERGIAS, TOQUE, CANTEIRO, SEMENTES, REGA_SEG, JOANINHA, EFEITOS_JOANINHA, PRESTIGIO_DIV, BONUS_SEMENTE, BONUS_FITA, OFFLINE, custoUnit, custoLote, custoCanteiro, nivelPrestigio };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ECON = API;
+})(typeof window !== 'undefined' ? window : globalThis);
