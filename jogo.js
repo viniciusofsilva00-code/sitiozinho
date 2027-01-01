@@ -14,6 +14,7 @@ function estadoNovo() {
     melhorias: [], fitas: [], arvore: [], sementes: 0, sementesLivres: 0, renascimentos: 0,
     qtdCanteiros: E.CANTEIRO.inicial, canteiros: [], ultSemente: 'rabanete',
     buffs: [], som: true, salvoEm: Date.now(), inicio: Date.now(), dicaVista: false,
+    enc: null, encFeitas: 0, encProx: Date.now() + 30000, tipo: null, albumP: [], albumS: [], tiposJoaninha: [],
   };
 }
 let S = estadoNovo();
@@ -43,8 +44,15 @@ function multArvore() {
   if (tem('c4')) m *= 1 + 0.01 * E.PRODUTORES.filter(p => S.possui[p.id] >= 100).length;
   return m;
 }
+const TIPOS = {
+  granja: { nome: 'Granja', desc: 'Pintinhos e galinhas produzem x3.', ids: ['pintinho', 'galinha'], ic: 'galinha' },
+  leite: { nome: 'Sítio leiteiro', desc: 'Porcos e vacas produzem x3.', ids: ['porco', 'vaca'], ic: 'vaca' },
+  pomar: { nome: 'Sítio de pomar', desc: 'Pomar e colmeias produzem x3.', ids: ['pomar', 'colmeia'], ic: 'pomar' },
+  roca: { nome: 'Roça', desc: 'Colheitas valem x3 e crescem 25% mais rápido.', ids: [], ic: 'milho' },
+};
+const multTipo = id => (S.tipo && TIPOS[S.tipo] && TIPOS[S.tipo].ids.includes(id)) ? 3 : 1;
 function multProdutor(id) {
-  let m = 1;
+  let m = multTipo(id);
   E.MARCOS.forEach((q, i) => { if (temM(`${id}:${i}`)) m *= (tem('c3') && q >= 50) ? 3 : 2; });
   for (const s of E.SINERGIAS) if (s.para === id && temM(s.id)) m *= 1 + pctSinergia() * S.possui[s.de];
   return m;
@@ -69,8 +77,8 @@ const descontoProd = () => tem('h2') ? 0.95 : 1;
 const descontoMelh = () => tem('h3') ? 0.9 : 1;
 const custoProd = (p, n) => Math.ceil(E.custoLote(p, Math.max(0, S.possui[p.id] - S.gratis[p.id]), n) * descontoProd());
 const custoArar = () => Math.ceil(E.custoCanteiro(S.qtdCanteiros) * (tem('t3') ? 0.75 : 1));
-const velCresc = () => (tem('t2') ? 1.25 : 1) * (tem('t6') ? 1.25 : 1);
-const multColheita = () => (tem('t4') ? 1.5 : 1) * (tem('t6') ? 2 : 1);
+const velCresc = () => (tem('t2') ? 1.25 : 1) * (tem('t6') ? 1.25 : 1) * (S.tipo === 'roca' ? 1.25 : 1);
+const multColheita = () => (tem('t4') ? 1.5 : 1) * (tem('t6') ? 2 : 1) * (S.tipo === 'roca' ? 3 : 1);
 // nível da fazenda pela produção acumulada na vida (barra de experiência)
 const nivelDe = tot => Math.max(1, Math.floor(Math.log(tot / 50 + 1) / Math.log(2.2)) + 1);
 const totalDoNivel = n => (Math.pow(2.2, n - 1) - 1) * 50;
@@ -78,6 +86,8 @@ const nivel = () => nivelDe(S.totalVida);
 const offline = () => ({ fracao: tem('o5') ? 0.9 : tem('o3') ? 0.75 : tem('o1') ? 0.6 : E.OFFLINE.fracao, horas: tem('o4') ? 24 : tem('o2') ? 12 : E.OFFLINE.maxHoras });
 function ganhar(v) { S.saldo += v; S.totalSafra += v; S.totalVida += v; }
 
+function barraMarco(id) { const n = S.possui[id], q = E.MARCOS.find(x => x > n); if (!q) return '<span class="marco"><small>Todos os marcos!</small></span>'; const a = [0, ...E.MARCOS].filter(x => x <= n).pop(); const pct = Math.round((n - a) / (q - a) * 100);
+  return `<span class="marco"><span class="prog"><i style="width:${pct}%"></i></span><small>${n}/${q} · melhoria x2</small></span>`; }
 function melhoriasDisponiveis() {
   const l = [];
   for (const u of E.TOQUE) if (!temM(u.id) && Object.entries(u.req).every(([k, v]) => S.possui[k] >= v))
@@ -123,7 +133,10 @@ function som(tipo) {
     o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
   } catch (e) {}
 }
-function aviso(txt) { const d = document.createElement('div'); d.className = 'aviso'; d.textContent = txt; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); }
+// fila de avisos: no máximo 3 na tela, os outros esperam a vez
+const filaAvisos = [];
+function mostraAviso(txt, longo) { const d = document.createElement('div'); d.className = 'aviso' + (longo ? ' longo' : ''); d.textContent = txt; const n = document.querySelectorAll('.aviso').length; d.style.top = `calc(22% + ${n * 64}px)`; document.body.appendChild(d); setTimeout(() => { d.remove(); if (filaAvisos.length) { const [t, l] = filaAvisos.shift(); mostraAviso(t, l); } }, longo ? 6000 : 2400); }
+function aviso(txt, longo = false) { if (document.querySelectorAll('.aviso').length >= 3) { if (filaAvisos.length < 8) filaAvisos.push([txt, longo]); return; } mostraAviso(txt, longo); }
 
 // ---------- mapa da fazenda ----------
 // canteiros crescem em quadrados a partir do canto da casa: 2x2, 3x3, ... 8x8
@@ -213,7 +226,7 @@ function estadoCanteiro(i) {
 function colher(i, silencioso) {
   const st = estadoCanteiro(i); if (!st.pronto) return 0;
   const s = st.s, v = recompSemente(s);
-  ganhar(v); S.colheitas++; S.canteiros[i] = null;
+  ganhar(v); S.colheitas++; S.canteiros[i] = null; if (!S.albumS.includes(s.id)) S.albumS.push(s.id);
   if (s.efeito === 'pamonha') addBuff({ id: 'pamonha', nome: `Pamonha: toque x${tem('m5') ? 6 : 3}`, toque: tem('m5') ? 6 : 3, fim: Date.now() + 60000 });
   if (s.efeito === 'sol') addBuff({ id: 'sol-g', nome: 'Girassol: produção x2', mult: 2, fim: Date.now() + 600000 });
   const [x, y] = CAMPO[i]; pulos.push({ wx: x, wy: y, id: s.id, t: 0 }); if (silencioso) voar(x, y, voo.length * 0.035); else { flutua(x, y, '+' + fmt(v), '#ffe14d', 40); voar(x, y, 0); som('colhe'); }
@@ -222,7 +235,7 @@ function colher(i, silencioso) {
 function plantar(i, sid) {
   const s = semente(sid), custo = custoSemente(s);
   if (nivel() < s.nivel || S.saldo < custo || !estadoCanteiro(i).vazio) return false;
-  S.saldo -= custo; S.canteiros[i] = { s: sid, em: Date.now(), rega: 0 }; S.ultSemente = sid; return true;
+  S.saldo -= custo; S.canteiros[i] = { s: sid, em: S.buffs.some(b => b.id === 'adubo') ? Date.now() - 1e10 : Date.now(), rega: 0 }; S.ultSemente = sid; return true;
 }
 $('btColher').onclick = () => { let n = 0, tot = 0; for (let i = 0; i < S.qtdCanteiros; i++) { const v = colher(i, true); if (v) { n++; tot += v; } } if (n) { som('colhe'); aviso(`Colheu ${n}: +${fmt(tot)}`); } else aviso('Nada pronto ainda'); };
 // semente liberada que o jogador ainda não viu no seletor deixa o ⇄ dourado
@@ -254,17 +267,21 @@ $('listaSementes').addEventListener('click', ev => {
 
 // ---------- buffs ----------
 function addBuff(b) { S.buffs = S.buffs.filter(x => x.id !== b.id); S.buffs.push(b); }
-function desenhaBuffs() { const ag = Date.now(); const ic = { 'sol-g': 'girassol', pamonha: 'milho', 'sol-j': 'joaninha', mutirao: 'joaninha' }; const h = S.buffs.map(b => `<span class="buff" title="${b.nome}"><img class="pxi" src="img/${ic[b.id] || 'moeda'}.png" alt=""><span class="bn">${b.nome}</span><span class="bc">${(b.nome.match(/x\d+/) || [''])[0]}</span> · ${fmtT((b.fim - ag) / 1000)}</span>`).join(''); if ($('buffs')._h !== h) { $('buffs').innerHTML = h; $('buffs')._h = h; } }
+function desenhaBuffs() { const ag = Date.now(); let h; const ic = { 'sol-g': 'girassol', pamonha: 'milho', 'sol-j': 'joaninha', mutirao: 'joaninha', ouro: 'joaninha', adubo: 'broto', freguesia: 'i_cesto' }; h = S.buffs.map(b => `<span class="buff" title="${b.nome}"><img class="pxi" src="img/${ic[b.id] || 'moeda'}.png" alt=""><span class="bn">${b.nome}</span><span class="bc">${(b.nome.match(/x\d+/) || [''])[0]}</span> · ${fmtT((b.fim - ag) / 1000)}</span>`).join(''); h = cardEncomenda() + h; if ($('buffs')._h !== h) { $('buffs').innerHTML = h; $('buffs')._h = h; } }
 
 // ---------- joaninha ----------
 let proxJoaninha = Date.now() + 25000;
 function agendaJoaninha() { let f = 1; if (tem('s1')) f *= 1.2; if (tem('s4')) f *= 1.3; if (tem('c5')) f *= 1.2; proxJoaninha = Date.now() + (E.JOANINHA.minSeg + Math.random() * (E.JOANINHA.maxSeg - E.JOANINHA.minSeg)) * 1000 / f; }
-function soltaJoaninha() { joaninha = { t: 0, dur: E.JOANINHA.fica * (tem('s3') ? 2 : 1), x0: 0.15 + Math.random() * 0.7, y0: 0.25 + Math.random() * 0.4, fx: 0.5 + Math.random(), fy: 0.7 + Math.random() }; som('joaninha'); }
-function pegaJoaninha() {
+function soltaJoaninha() { joaninha = { ouro: Math.random() < 0.07, t: 0, dur: E.JOANINHA.fica * (tem('s3') ? 2 : 1), x0: 0.15 + Math.random() * 0.7, y0: 0.25 + Math.random() * 0.4, fx: 0.5 + Math.random(), fy: 0.7 + Math.random() }; som('joaninha'); }
+function pegaJoaninha(forcar) {
+  const ouro = forcar === 'ouro' || (!forcar && joaninha && joaninha.ouro);
   S.joaninhas++; som('joaninha'); joaninha = null;
   const tot = E.EFEITOS_JOANINHA.reduce((a, e) => a + e.peso, 0); let r = Math.random() * tot;
-  const e = E.EFEITOS_JOANINHA.find(x => (r -= x.peso) < 0) || E.EFEITOS_JOANINHA[0];
+  const e = ouro ? { id: 'ouro' } : (E.EFEITOS_JOANINHA.find(x => x.id === forcar) || E.EFEITOS_JOANINHA.find(x => (r -= x.peso) < 0) || E.EFEITOS_JOANINHA[0]);
+  if (!S.tiposJoaninha.includes(e.id)) S.tiposJoaninha.push(e.id);
   const dm = tem('s2') ? 1.5 : 1;
+  if (e.id === 'ouro') { const v = Math.min(S.saldo * 0.3, porSegSemBuff() * 2700) + 50; ganhar(v); addBuff({ id: 'ouro', nome: 'Joaninha dourada: produção x15', mult: 15, fim: Date.now() + 20000 * dm }); avisoLongo(`Joaninha dourada! +${fmt(v)} e produção x15`); return; }
+  if (e.id === 'adubo') { let n = 0; S.canteiros.forEach((c, i) => { if (c && !estadoCanteiro(i).pronto) { c.em = Date.now() - 1e10; n++; } }); aviso(n ? `${e.nome} ${n} canteiro${n > 1 ? 's' : ''} pronto${n > 1 ? 's' : ''}!` : `${e.nome} Plante e tudo cresce na hora!`); if (!n) addBuff({ id: 'adubo', nome: 'Adubo: próximas plantas prontas', fim: Date.now() + 30000 }); return; }
   if (e.id === 'farta') { const v = Math.min(S.saldo * 0.15, porSegSemBuff() * 900) + 13; ganhar(v); aviso(`${e.nome} +${fmt(v)}`); }
   else if (e.id === 'sol') { addBuff({ id: 'sol-j', nome: 'Sol forte: produção x7', mult: e.mult, fim: Date.now() + e.dur * 1000 * dm }); aviso(e.nome + ' Produção x7'); }
   else if (e.id === 'mutirao') { addBuff({ id: 'mutirao', nome: 'Mutirão: toque x30', toque: e.toque, fim: Date.now() + e.dur * 1000 * dm * (tem('m3') ? 2 : 1) }); aviso(e.nome + ' Toque x30: toque nos bichos!'); }
@@ -332,7 +349,7 @@ function desenha() {
     c.save(); c.rotate(tempo * 0.8); c.fillStyle = 'rgba(255,244,170,.85)'; for (let k = 0; k < 10; k++) { c.rotate(Math.PI / 5); c.beginPath(); c.moveTo(0, 0); c.lineTo(-9, -64); c.lineTo(9, -64); c.fill(); } c.restore();
     { const r = 30 + Math.sin(tempo * 6) * 2; c.fillStyle = '#3b2412'; c.beginPath(); c.arc(0, 0, r + 3, 0, 7); c.fill(); c.fillStyle = '#ffd84a'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.fillStyle = '#fff3a8'; c.beginPath(); c.arc(-6, -8, r * 0.55, 0, 7); c.fill(); }
     const g = c.createRadialGradient(0, 0, 4, 0, 0, 44); g.addColorStop(0, 'rgba(255,250,200,.95)'); g.addColorStop(1, 'rgba(255,220,80,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 44 + Math.sin(tempo * 6) * 4, 0, 7); c.fill();
-    c.rotate(Math.sin(tempo * 6) * 0.2); spr(c, 'joaninha', 0, 0, sc); c.restore();
+    c.rotate(Math.sin(tempo * 6) * 0.2); if (j.ouro) c.filter = 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.3)'; spr(c, 'joaninha', 0, 0, sc); c.filter = 'none'; c.restore();
     // brilhinhos
     for (let k = 0; k < 5; k++) { const a = tempo * 2 + k * 1.26, r = 34 + Math.sin(tempo * 3 + k) * 8; const q = 3 + (k % 2) * 2; c.globalAlpha = al * (0.5 + 0.5 * Math.sin(tempo * 7 + k)); c.fillStyle = '#fff'; c.fillRect(jx + Math.cos(a) * r - q / 2, jy + Math.sin(a) * r - q / 2, q, q); }
     c.globalAlpha = 1; alvos.push({ x0: jx - 40, x1: jx + 40, y0: jy - 40, y1: jy + 40, tipo: 'joaninha' }); }
@@ -436,7 +453,7 @@ function desenhaLista() {
       const visivel = S.possui[p.id] > 0 || S.totalVida >= p.custo * 0.4 || p.id === 'pintinho';
       if (!visivel) { h += `<div class="item oculto"><canvas data-ic="${p.id}" data-sil="1"></canvas><span><span class="nome">???</span><span class="sub">Junte ${fmt(p.custo * 0.4)} no total para descobrir</span></span></div>`; break; }
       const cst = custoProd(p, lote), pode = S.saldo >= cst;
-      h += `<button class="item ${pode ? 'pode' : ''}" data-p="${p.id}"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}</span><span class="sub">${p.frase} Cada um: +${fmt(prodDe(p.id))}/s</span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span></span><span class="qtd">${S.possui[p.id]}</span></button>`;
+      h += `<button class="item ${pode ? 'pode' : ''}" data-p="${p.id}"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}</span><span class="sub">${p.frase} Cada um: +${fmt(prodDe(p.id))}/s</span>${barraMarco(p.id)}<span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span></span><span class="qtd">${S.possui[p.id]}</span></button>`;
     }
   } else if (aba === 'cant') {
     const cst = custoArar(), cheio = S.qtdCanteiros >= E.CANTEIRO.max;
@@ -454,8 +471,9 @@ function ceu() { const el = document.getElementById('ceu'); if (!el) return; con
   const falta = Math.round(((noiteJa ? .92 : (u < .66 ? .66 : 1.66)) - u) * CICLO); const mm = Math.floor(falta / 60) + ':' + String(falta % 60).padStart(2, '0');
   const txt = noiteJa ? `Noite · vaga-lumes · dia em ${mm}` : `Noite em ${mm}`; if (el.lastChild.textContent !== txt) el.lastChild.textContent = txt; }
 const anunciadas = new Set();
-function anunciaSementes() { const v = vistas(), nv = nivel(); for (const x of E.SEMENTES) if (x.id !== 'rabanete' && nv >= x.nivel && !v.includes(x.id) && x.id !== S.ultSemente && !anunciadas.has(x.id)) { anunciadas.add(x.id); avisoLongo(`${x.nome} liberado! Toque no ⇄ do botão Plantar para trocar.`); } }
-function avisoLongo(txt) { const d = document.createElement('div'); d.className = 'aviso longo'; d.textContent = txt; document.body.appendChild(d); setTimeout(() => d.remove(), 6000); }
+function anunciaSementes() { const v = vistas(), nv = nivel(); const novas = E.SEMENTES.filter(x => x.id !== 'rabanete' && nv >= x.nivel && !v.includes(x.id) && x.id !== S.ultSemente && !anunciadas.has(x.id)); if (!novas.length) return; novas.forEach(x => anunciadas.add(x.id));
+  const nomes = novas.map(x => x.nome); avisoLongo(`${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes.at(-1) + ' liberados' : nomes[0] + ' liberado'}! Toque no ⇄ do botão Plantar para trocar.`); }
+function avisoLongo(txt) { aviso(txt, true); }
 function contadores() { ceu(); anunciaSementes();
   const n = melhoriasDisponiveis().filter(m => S.saldo >= m.custo).length;
   $('contMelh').textContent = n ? `(${n})` : '';
@@ -482,6 +500,7 @@ const ganhoRenascer = () => Math.max(0, Math.floor((E.nivelPrestigio(S.totalVida
 function abreMenu() {
   const st = [['Produção', fmt(porSegSemBuff()) + '/s'], ['Por toque', fmt(valorToque())], ['Nesta safra', fmt(S.totalSafra)], ['Na vida toda', fmt(S.totalVida)], ['Toques', fmt(S.toques)], ['Colheitas', fmt(S.colheitas)], ['Joaninhas', S.joaninhas], ['Renascimentos', S.renascimentos], ['Sementes crioulas', S.sementes + ' (+' + Math.round(S.sementes * bonusSemente() * 100) + '%)']];
   $('estat').innerHTML = '<div class="stats">' + st.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('') + '</div>';
+  $('album').innerHTML = htmlAlbum();
   $('contFitas').textContent = `(${S.fitas.length}/${FITAS.length})`;
   $('fitas').onclick = ev => { const f = ev.target.closest('.fita'); if (f) $('fitaNome').textContent = f.getAttribute('aria-label'); };
   $('fitas').innerHTML = FITAS.map(f => `<div class="fita ${S.fitas.includes(f.id) ? '' : 'nao'}" title="${f.nome}" role="img" aria-label="${f.nome}${S.fitas.includes(f.id) ? '' : ' (ainda não)'}"><img class="pxi" src="img/i_fita.png" alt="" style="width:80%;height:80%"></div>`).join('');
@@ -516,16 +535,16 @@ $('galhos').addEventListener('click', ev => {
   $('galhoInfo').innerHTML = `<b>${g.nome}</b> · <img class="pxi mini" src="img/i_semente.png" alt=""> ${g.custo}<br>${g.ef}<br>` + (cmp ? '<i>Já é seu.</i>' : !lib ? '<i>Precisa do galho anterior.</i>' : !modoRenascer ? '<i>Compre ao renascer.</i>' : `<button class="grande" id="btGalho" ${pode ? '' : 'disabled'}>${pode ? 'Comprar galho' : 'Faltam sementes'}</button>`);
   const bt = $('btGalho'); if (bt) bt.onclick = () => { if (S.sementesLivres >= g.custo) { S.sementesLivres -= g.custo; S.arvore.push(g.id); som('fita'); desenhaArvore(); $('galhoInfo').innerHTML = `<b>${g.nome}</b> agora é seu!`; } };
 });
-$('btRecomecar').onclick = () => { if (modoRenascer) recomecarSafra(); $('dlgArvore').close(); };
+$('btRecomecar').onclick = () => { const r = modoRenascer; $('dlgArvore').close(); if (r) recomecarSafra(); };
 $('btFechaArv').onclick = () => $('dlgArvore').close();
 $('dlgArvore').addEventListener('cancel', ev => { if (modoRenascer) ev.preventDefault(); });
 function recomecarSafra() {
-  const manter = { totalVida: S.totalVida, toques: S.toques, colheitas: S.colheitas, joaninhas: S.joaninhas, fitas: S.fitas, arvore: S.arvore, sementes: S.sementes, sementesLivres: S.sementesLivres, renascimentos: S.renascimentos, som: S.som, inicio: S.inicio, dicaVista: true, ultSemente: S.ultSemente };
+  const manter = { totalVida: S.totalVida, toques: S.toques, colheitas: S.colheitas, joaninhas: S.joaninhas, fitas: S.fitas, arvore: S.arvore, sementes: S.sementes, sementesLivres: S.sementesLivres, renascimentos: S.renascimentos, som: S.som, inicio: S.inicio, dicaVista: true, ultSemente: S.ultSemente, albumP: S.albumP, albumS: S.albumS, tiposJoaninha: S.tiposJoaninha, encFeitas: S.encFeitas, tipo: S.tipo };
   S = Object.assign(estadoNovo(), manter);
   if (tem('t1')) S.qtdCanteiros += 2; if (tem('t5')) S.qtdCanteiros += 6;
   if (tem('h1')) { S.possui.galinha = 5; S.gratis.galinha = 5; }
   if (tem('h4')) { S.possui.pintinho = 10; S.gratis.pintinho = 10; S.possui.porco = 5; S.gratis.porco = 5; }
-  modoRenascer = false; bichos = []; montaBichos(); salvar(); aviso('Nova safra!');
+  modoRenascer = false; bichos = []; montaBichos(); salvar(); aviso('Nova safra!'); setTimeout(perguntaTipo, 400);
 }
 function confirma(t, txt, ok) { $('cfTitulo').textContent = t; $('cfTexto').textContent = txt; $('cfSim').onclick = () => { $('dlgConfirma').close(); ok(); }; $('dlgConfirma').showModal(); }
 $('btZerar').onclick = () => confirma('Apagar tudo?', 'Isso apaga todo o progresso neste aparelho, inclusive fitas e árvore. Não dá para desfazer.', () => { S = estadoNovo(); bichos = []; montaBichos(); salvar(); $('dlgMenu').close(); });
@@ -578,7 +597,7 @@ function logica() { // relógio real: segue em segundo plano
   acum += dt; pop += dt;
   // moedinhas subindo dos bichos e construções: mostra a produção acontecendo
   if (pop > 2.4 && porSegSemBuff() > 0) { pop = 0; const ids = E.PRODUTORES.filter(p => S.possui[p.id] > 0); if (ids.length) { const p = ids[Math.floor(Math.random() * ids.length)]; let x, y; const bs = bichos.filter(b => b.id === p.id); if (bs.length) { const b = bs[Math.floor(Math.random() * bs.length)]; x = b.x; y = b.y; } else { const pos = p.id === 'pomar' ? POMAR[0] : p.id === 'colmeia' ? COLMEIAS[0] : (SEDE[p.id] || [[6, 6]])[0]; [x, y] = pos; } flutua(x, y, '+' + fmt(prodDe(p.id) * Math.min(S.possui[p.id], 1e9)), '#ffe9a6', 34, true); } }
-  if (acum > 0.5) { acum = 0; atualizaTopo(); desenhaBuffs(); desenhaLista(); contadores(); checarFitas(); }
+  if (acum > 0.5) { acum = 0; checaEncomenda(); checaMarcos(); atualizaTopo(); desenhaBuffs(); desenhaLista(); contadores(); checarFitas(); }
 }
 let tAnt = performance.now();
 function quadro(t) {
@@ -650,4 +669,59 @@ window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.cl
   // modo offline
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+// ---------- lições dos melhores clickers ----------
+// marcos (AdVenture Capitalist): avisa quando um bicho chega no próximo marco
+const marcoVisto = {};
+function checaMarcos() { for (const p of E.PRODUTORES) { const n = S.possui[p.id], q = [...E.MARCOS].reverse().find(x => x <= n) || 0; if (marcoVisto[p.id] === undefined) { marcoVisto[p.id] = q; continue; } if (q > marcoVisto[p.id]) { marcoVisto[p.id] = q; if (!temM(`${p.id}:${E.MARCOS.indexOf(q)}`)) avisoLongo(`${n} ${p.nome.toLowerCase()}${n > 1 ? 's' : ''}! Melhoria x2 liberada na Loja.`); } if (n > 0 && !S.albumP.includes(p.id)) S.albumP.push(p.id); } }
+
+// encomendas da cidade (Egg, Inc.): meta com prazo e prêmio
+const ENC = {
+  toque: { txt: a => `Toque ${a} vezes`, val: () => S.toques, alvo: () => 40 + Math.round(Math.random() * 6) * 10 },
+  colher: { txt: a => `Colha ${a} canteiros`, val: () => S.colheitas, alvo: () => Math.max(4, S.qtdCanteiros * 2) },
+  comprar: { txt: a => `Compre ${a} bichos ou construções`, val: () => E.PRODUTORES.reduce((t, p) => t + S.possui[p.id], 0), alvo: () => 5 + Math.round(Math.random() * 10) },
+  joaninha: { txt: () => 'Pegue uma joaninha', val: () => S.joaninhas, alvo: () => 1 },
+  ganhar: { txt: a => `Junte ${fmt(a)} moedas`, val: () => S.totalSafra, alvo: () => Math.max(500, porSegSemBuff() * 300) },
+};
+function novaEncomenda(tipo, alvo) {
+  const tipos = Object.keys(ENC); tipo = tipo || tipos[Math.floor(Math.random() * tipos.length)];
+  const d = ENC[tipo]; S.enc = { tipo, alvo: alvo || d.alvo(), base: d.val(), fim: Date.now() + 8 * 60000, premio: Math.max(60, porSegSemBuff() * 240, valorToque() * 40) };
+}
+function checaEncomenda() {
+  const ag = Date.now();
+  if (!S.enc) { if (ag >= (S.encProx || 0)) novaEncomenda(); return; }
+  const e = S.enc, feito = ENC[e.tipo].val() - e.base;
+  if (feito >= e.alvo) {
+    ganhar(e.premio); S.encFeitas = (S.encFeitas || 0) + 1; S.enc = null; S.encProx = ag + 20000; som('fita');
+    avisoLongo(`Encomenda entregue! +${fmt(e.premio)}`);
+    if (S.encFeitas % 5 === 0) { addBuff({ id: 'freguesia', nome: 'Freguesia fiel: produção x2', mult: 2, fim: ag + 300000 }); setTimeout(() => avisoLongo('5 encomendas! Freguesia fiel: produção x2 por 5 min'), 1500); }
+  } else if (ag > e.fim) { S.enc = null; S.encProx = ag + 60000; aviso('A encomenda venceu. Outra chega em 1 min.'); }
+}
+function cardEncomenda() { const e = S.enc; if (!e) return ''; const feito = Math.min(e.alvo, ENC[e.tipo].val() - e.base), pct = Math.round(feito / e.alvo * 100);
+  return `<span class="buff enc"><img class="pxi" src="img/i_cesto.png" alt=""><span><b>Encomenda:</b> ${ENC[e.tipo].txt(e.alvo)} <small>· ${e.tipo === 'ganhar' ? pct + '%' : feito + '/' + e.alvo} · ${fmtT(Math.max(0, (e.fim - Date.now()) / 1000))}</small><span class="prog"><i style="width:${pct}%"></i></span></span></span>`; }
+
+// álbum do sítio (Melvor Idle): coleção com porcentagem
+const JOANINHAS_ALBUM = [['farta', 'Safra farta'], ['sol', 'Sol forte'], ['mutirao', 'Mutirão'], ['chuva', 'Chuva de moedas'], ['adubo', 'Adubo mágico'], ['ouro', 'Joaninha dourada']];
+function htmlAlbum() {
+  const grupos = [
+    ['Bichos e construções', E.PRODUTORES.map(p => [p.id, p.nome, S.albumP.includes(p.id) || S.possui[p.id] > 0])],
+    ['Colheitas', E.SEMENTES.map(x => [x.id, x.nome, S.albumS.includes(x.id)])],
+    ['Joaninhas', JOANINHAS_ALBUM.map(([id, n]) => ['joaninha', n, S.tiposJoaninha.includes(id), id === 'ouro'])],
+  ];
+  const itens = grupos.flatMap(g => g[1]); const tot = itens.length + FITAS.length + A.GALHOS.length;
+  const tem_ = itens.filter(x => x[2]).length + S.fitas.length + S.arvore.length; const pct = Math.floor(tem_ / tot * 100);
+  return `<h3 style="margin-top:14px">Álbum do Sítio <span class="alb-pct">${pct}%</span></h3><span class="prog grande-b"><i style="width:${pct}%"></i></span>`
+    + grupos.map(([t, l]) => `<p class="dica alb-t">${t} (${l.filter(x => x[2]).length}/${l.length})</p><div class="album">` + l.map(([ic, n, ok, ouro]) => `<span class="alb ${ok ? 'ok' : ''} ${ouro ? 'ouro' : ''}" title="${ok ? n : '???'}"><img src="img/${ic}.png" alt="${ok ? n : 'ainda não'}"></span>`).join('') + '</div>').join('')
+    + `<p class="dica">Fitas ${S.fitas.length}/${FITAS.length} · Galhos da Árvore ${S.arvore.length}/${A.GALHOS.length}</p>`;
+}
+
+// tipo de sítio ao renascer (Realm Grinder): cada safra com uma estratégia
+function perguntaTipo() {
+  $('listaTipos').innerHTML = Object.entries(TIPOS).map(([id, t]) => `<button class="item pode" data-tipo="${id}"><img class="tipo-ic" src="img/${t.ic}.png" alt=""><span><span class="nome">${t.nome}${S.tipo === id ? ' <small class="tag">atual</small>' : ''}</span><span class="sub">${t.desc}</span></span></button>`).join('');
+  $('dlgTipo').showModal();
+}
+$('listaTipos').addEventListener('click', ev => { const b = ev.target.closest('[data-tipo]'); if (!b) return; S.tipo = b.dataset.tipo; salvar(); $('dlgTipo').close(); avisoLongo(`${TIPOS[S.tipo].nome}! ${TIPOS[S.tipo].desc}`); });
+$('dlgTipo').addEventListener('cancel', ev => ev.preventDefault());
+
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo };
+
 }

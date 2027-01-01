@@ -72,6 +72,7 @@
     { id: 'sol', nome: 'Sol forte!', peso: 40, mult: 7, dur: 60 },
     { id: 'mutirao', nome: 'Mutirão!', peso: 12, toque: 30, dur: 10 },
     { id: 'chuva', nome: 'Chuva de moedas!', peso: 3, dur: 8 },
+    { id: 'adubo', nome: 'Adubo mágico!', peso: 10 },
   ];
 
   // Renascimento: vender a safra e recomeçar com Sementes Crioulas.
