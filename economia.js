@@ -53,7 +53,7 @@
   ].map(([id, nome, efeito, custo, tipo, valor, req]) => ({ id, nome, efeito, custo, tipo, valor, req }));
 
   // Canteiros (camada Mini Fazenda): arar mais canteiros custa cada vez mais.
-  const CANTEIRO = { inicial: 4, max: 64, custo: 40, cresc: 1.32 };
+  const CANTEIRO = { inicial: 4, max: 100000, custo: 40, cresc: 1.32, cresc2: 1.16 }; // depois de 64 canteiros a roça segue crescendo, com preço subindo mais devagar
   // Sementes com tempo real. Recompensa por canteiro = max(mínimo, produção/s × recompSeg).
   // Com muitos canteiros, colher tudo rende algumas vezes a produção: jogar ativo rende mais que esperar.
   const SEMENTES = [
@@ -84,7 +84,7 @@
 
   function custoUnit(p, possui) { return Math.ceil(p.custo * Math.pow(CRESC, possui)); }
   function custoLote(p, possui, n) { let t = 0; for (let i = 0; i < n; i++) t += custoUnit(p, possui + i); return t; }
-  function custoCanteiro(qtd) { return Math.ceil(CANTEIRO.custo * Math.pow(CANTEIRO.cresc, Math.max(0, qtd - CANTEIRO.inicial))); }
+  function custoCanteiro(qtd) { const a = Math.min(qtd, 64) - CANTEIRO.inicial, b = Math.max(0, qtd - 64); return Math.ceil(CANTEIRO.custo * Math.pow(CANTEIRO.cresc, Math.max(0, a)) * Math.pow(CANTEIRO.cresc2, b)); }
   function nivelPrestigio(total) { return Math.floor(Math.cbrt(total / PRESTIGIO_DIV)); }
 
   const API = { CRESC, PRODUTORES, MARCOS, MULT_CUSTO_MARCO, NOMES_MARCO, SINERGIAS, TOQUE, CANTEIRO, SEMENTES, REGA_SEG, JOANINHA, EFEITOS_JOANINHA, PRESTIGIO_DIV, BONUS_SEMENTE, BONUS_FITA, OFFLINE, custoUnit, custoLote, custoCanteiro, nivelPrestigio };

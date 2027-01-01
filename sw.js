@@ -1,13 +1,13 @@
 // Gerado por scripts/gerar-sw.py. Não edite à mão.
-const CACHE = 'sitiozinho-d9132e7935';
+const CACHE = 'sitiozinho-ee681f1524';
 const ARQUIVOS = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'economia.js?v=17',
-  'arvore.js?v=17',
-  'desenho.js?v=17',
-  'jogo.js?v=17',
+  'economia.js?v=21',
+  'arvore.js?v=21',
+  'desenho.js?v=21',
+  'jogo.js?v=21',
   'img/abobora.png',
   'img/agua.png',
   'img/app-180.png',
@@ -17,8 +17,11 @@ const ARQUIVOS = [
   'img/arbusto.png',
   'img/arvore_grande.png',
   'img/broto.png',
+  'img/caminhao.png',
   'img/caminho.png',
   'img/casa.png',
+  'img/casa2.png',
+  'img/casarao.png',
   'img/cerca.png',
   'img/cerejeira.png',
   'img/colmeia.png',
@@ -35,6 +38,7 @@ const ARQUIVOS = [
   'img/i_fita.png',
   'img/i_loja.png',
   'img/i_luva.png',
+  'img/i_panela.png',
   'img/i_semente.png',
   'img/ipe.png',
   'img/jabuticaba.png',

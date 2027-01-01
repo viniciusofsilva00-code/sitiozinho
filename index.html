@@ -66,6 +66,13 @@ h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0;line-height:1.05}
 .convite span{flex:1;display:flex;flex-direction:column;line-height:1.15}.convite small{font-size:12px;opacity:.8}
 .convite button{border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:var(--ouro);color:var(--ink);box-shadow:0 3px 0 var(--madeira2)}
 .convite .x{background:transparent;box-shadow:none;padding:8px;font-size:16px}
+.extras{position:fixed;right:10px;top:calc(210px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+.xbtn{width:52px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;background:#fff6dc;border:3px solid #3b2412;border-radius:6px;box-shadow:0 3px 0 #3b2412;font:800 10px/1.1 "Baloo 2",Nunito,sans-serif;color:#3b2412;cursor:pointer}
+.xbtn img{width:30px;height:30px;object-fit:contain;image-rendering:pixelated}
+.xbtn.alerta{background:#ffe14d;animation:pulo 1.6s ease-in-out infinite}
+@keyframes pulo{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.desafio{padding:8px 10px;margin:6px 0;border:2px solid #3b2412;border-radius:6px;background:#fff6dc}
+.desafio.feito{background:#dff5c8}
 .buffs{position:fixed;left:10px;top:calc(104px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .buff{background:#fffd;border:2px solid var(--madeira2);border-radius:99px;padding:2px 10px;font-weight:800;font-size:14px}
 .zoom{position:fixed;right:10px;top:calc(70px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
@@ -236,6 +243,7 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
 </header>
 <div class="ceu" id="ceu" aria-hidden="true"><i id="ceuIc"></i><span id="ceuTx"></span></div>
 <div class="buffs" id="buffs"></div>
+<div class="extras"><button class="xbtn" id="btCozinha"><img class="pxi" src="img/i_panela.png" alt=""><span>Cozinha</span></button><button class="xbtn" id="btFeira"><img class="pxi" src="img/caminhao.png" alt=""><span id="txtFeira">Feira</span></button></div>
 <div class="zoom"><button class="ibtn" id="zMais" aria-label="Aproximar"><svg><use href="#s-mais"/></svg></button><button class="ibtn" id="zMenos" aria-label="Afastar"><svg><use href="#s-menos"/></svg></button></div>
 
 <nav class="barra">
@@ -265,6 +273,11 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
   <p class="dica">Cada fita dá +2% de produção.</p>
   <div class="fitas" id="fitas"></div><p class="dica" id="fitaNome" aria-live="polite">Toque numa fita para ver o nome.</p>
   <div id="album"></div>
+  <h3 style="margin-top:16px">Desafios de safra</h3>
+  <div id="txtDesafios"></div>
+  <h3 style="margin-top:16px">Herança da família</h3>
+  <p class="dica" id="txtHeranca"></p>
+  <div class="linha"><button class="grande" id="btHeranca" hidden>Passar o sítio para os netos</button></div>
   <h3 style="margin-top:16px">Jogar no celular</h3>
   <p class="dica" id="txtInstalar">Instale o Sitiozinho como app: ícone na tela de início, tela cheia e funciona sem internet.</p>
   <div class="linha"><button class="grande" id="btInstalar">Instalar no celular</button></div>
@@ -302,13 +315,26 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
  <p class="dica" id="saveErro" aria-live="polite"></p>
  <div class="linha"><button class="grande" id="btCarregarSave">Carregar</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <div class="convite" id="convite" hidden><img src="img/app-192.png" alt=""><span><b>Jogue como app</b><small>Tela cheia e sem internet</small></span><button id="btConvite">Instalar</button><button class="x" id="btConviteX" aria-label="Agora não">✕</button></div>
+
+<dialog id="dlgCozinha">
+ <div class="cab"><h2>Cozinha da vó</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="corpo"><p class="dica">Cada colheita vai para a despensa. Junte o bastante e cozinhe: cada receita tem um efeito.</p><div class="lista" id="listaCozinha"></div></div>
+</dialog>
+<dialog id="dlgFeira">
+ <div class="cab"><h2>Caminhão da feira</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="corpo"><p class="dica">Mande o caminhão vender na feira. Ele viaja mesmo com o jogo fechado; quanto mais longe, mais rende.</p><div class="lista" id="listaFeira"></div></div>
+</dialog>
+<dialog id="dlgDesafio">
+ <div class="cab"><h2>Quer um desafio?</h2></div>
+ <div class="corpo"><p class="dica">Uma safra com regra difícil. Chegue na meta e ganhe +25% de produção para sempre; a regra acaba assim que vencer.</p><div class="lista" id="listaDesafios"></div></div>
+</dialog>
 <dialog id="dlgTipo"><div class="cab"><h2>Que sítio vai ser?</h2></div><div class="corpo"><p class="dica">Cada safra pode ter uma especialidade. Você escolhe de novo a cada renascimento.</p><div class="lista" id="listaTipos"></div></div></dialog>
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=17"></script>
-<script src="arvore.js?v=17"></script>
-<script src="desenho.js?v=17"></script>
-<script src="jogo.js?v=17"></script>
+<script src="economia.js?v=21"></script>
+<script src="arvore.js?v=21"></script>
+<script src="desenho.js?v=21"></script>
+<script src="jogo.js?v=21"></script>
 </body>
 </html>

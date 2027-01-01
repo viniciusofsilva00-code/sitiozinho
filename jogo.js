@@ -15,6 +15,7 @@ function estadoNovo() {
     qtdCanteiros: E.CANTEIRO.inicial, canteiros: [], ultSemente: 'rabanete',
     buffs: [], som: true, salvoEm: Date.now(), inicio: Date.now(), dicaVista: false,
     enc: null, encFeitas: 0, encProx: Date.now() + 30000, tipo: null, albumP: [], albumS: [], tiposJoaninha: [],
+    despensa: {}, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0,
   };
 }
 let S = estadoNovo();
@@ -57,7 +58,7 @@ function multProdutor(id) {
   for (const s of E.SINERGIAS) if (s.para === id && temM(s.id)) m *= 1 + pctSinergia() * S.possui[s.de];
   return m;
 }
-const multFixo = () => multArvore() * (1 + S.sementes * bonusSemente()) * (1 + S.fitas.length * bonusFita());
+const multFixo = () => multArvore() * (1 + S.sementes * bonusSemente()) * (1 + S.fitas.length * bonusFita()) * multDesafios() * multMedalhas();
 const multBuff = () => S.buffs.reduce((m, b) => m * (b.mult || 1), 1);
 const prodBase = () => E.PRODUTORES.reduce((a, p) => a + p.prod * S.possui[p.id] * multProdutor(p.id), 0);
 const porSegSemBuff = () => prodBase() * multFixo();
@@ -71,12 +72,12 @@ function valorToque() {
   if (tem('m4')) pct += 0.03;
   let v = base + pct * porSegSemBuff();
   for (const b of S.buffs) if (b.toque) v *= b.toque;
-  return v;
+  return desafio('bolso') ? 0 : v;
 }
 const descontoProd = () => tem('h2') ? 0.95 : 1;
 const descontoMelh = () => tem('h3') ? 0.9 : 1;
-const custoProd = (p, n) => Math.ceil(E.custoLote(p, Math.max(0, S.possui[p.id] - S.gratis[p.id]), n) * descontoProd());
-const custoArar = () => Math.ceil(E.custoCanteiro(S.qtdCanteiros) * (tem('t3') ? 0.75 : 1));
+const custoProd = (p, n) => (desafio('pena') && (p.id === 'pintinho' || p.id === 'galinha')) ? Infinity : Math.ceil(E.custoLote(p, Math.max(0, S.possui[p.id] - S.gratis[p.id]), n) * descontoProd() * (desafio('inflacao') ? 2 : 1));
+const custoArar = () => (desafio('quintal') && S.qtdCanteiros >= 8) ? Infinity : Math.ceil(E.custoCanteiro(S.qtdCanteiros) * (tem('t3') ? 0.75 : 1) * (desafio('inflacao') ? 2 : 1));
 const velCresc = () => (tem('t2') ? 1.25 : 1) * (tem('t6') ? 1.25 : 1) * (S.tipo === 'roca' ? 1.25 : 1);
 const multColheita = () => (tem('t4') ? 1.5 : 1) * (tem('t6') ? 2 : 1) * (S.tipo === 'roca' ? 3 : 1);
 // nível da fazenda pela produção acumulada na vida (barra de experiência)
@@ -139,25 +140,49 @@ function mostraAviso(txt, longo) { const d = document.createElement('div'); d.cl
 function aviso(txt, longo = false) { if (document.querySelectorAll('.aviso').length >= 3) { if (filaAvisos.length < 8) filaAvisos.push([txt, longo]); return; } mostraAviso(txt, longo); }
 
 // ---------- mapa da fazenda ----------
-// canteiros crescem em quadrados a partir do canto da casa: 2x2, 3x3, ... 8x8
-const CAMPO = []; for (let r = 6; r <= 13; r++) for (let c = 6; c <= 13; c++) CAMPO.push([c + 0.5, r + 0.5]);
-CAMPO.sort((a, b) => { const ka = Math.max(a[0], a[1]), kb = Math.max(b[0], b[1]); return ka - kb || (a[1] - b[1]) || (a[0] - b[0]); });
-const PASTO = { x0: 15, x1: 19.2, y0: 6.2, y1: 18.2 };
-const POMAR = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) POMAR.push([6.9 + i * 1.9, 16.4 + j * 1.75]);
-// colmeias em fileira entre a roça e o pomar (antes ficavam escondidas atrás das árvores)
-const COLMEIAS = []; for (let i = 0; i < 6; i++) COLMEIAS.push([7.3 + i * 1.15, 14.6]);
-const SEDE = { casa: [3, 3], estufa: [[8.4, 2.2], [11.2, 2.2], [14.0, 2.2]], moinho: [[17.2, 2.4], [1.8, 8.2], [19.2, 3.8]], trator: [[6, 5.35], [6, 5.35], [6, 5.35]], cooperativa: [[2.4, 11.2]] };
+// Roça em talhões de 4x4 separados por carreadores, 2 talhões por fileira, crescendo para baixo sem limite.
+// A mata em volta é gerada de novo quando a roça abre um talhão novo.
+const TAL = 4, PASSO = 5, ROCA_X = 6, ROCA_Y = 6;
+const ORDEM16 = []; for (let y = 0; y < TAL; y++) for (let x = 0; x < TAL; x++) ORDEM16.push([x, y]);
+ORDEM16.sort((a, b) => Math.max(...a) - Math.max(...b) || a[1] - b[1] || a[0] - b[0]);
+function campo(i) { const t = Math.floor(i / 16), [cx, cy] = ORDEM16[i % 16]; return [ROCA_X + (t % 2) * PASSO + cx + 0.5, ROCA_Y + Math.floor(t / 2) * PASSO + cy + 0.5]; }
+const fileirasRoca = () => Math.ceil(Math.ceil((S.qtdCanteiros + 1) / 16) / 2);
+const fimRoca = () => ROCA_Y + fileirasRoca() * PASSO - 1;
+const PASTO = { x0: 16.2, x1: 20.6, y0: 6.6, y1: 14.6 };
+const POMAR = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) POMAR.push([0.9 + i * 1.75, 14.6 + j * 1.75]);
+const COLMEIAS = []; for (let i = 0; i < 6; i++) COLMEIAS.push([0.7 + i * 0.85, 12.8]);
+const SEDE = { casa: [3, 3], estufa: [[8.4, 2.2], [11.2, 2.2], [14.0, 2.2]], moinho: [[17.2, 2.4], [19.8, 3.8], [1.4, 7.4]], trator: [[6, 5.35], [6, 5.35], [6, 5.35]], cooperativa: [[2.6, 10.0]] };
 // tratores andam de um lado para o outro na estrada acima da roça
 const ROTA_TRATOR = { x0: 6.2, x1: 14.2, y: 5.35 };
 const LIMITE = { pintinho: 14, galinha: 12, porco: 8, vaca: 7, pomar: POMAR.length, colmeia: COLMEIAS.length, estufa: 3, moinho: 3, trator: 3, cooperativa: 1 };
-const MATA = []; { let sd = 7; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
-  const tipo = anel => { const r = rnd(); if (anel === 0) return r < .3 ? 'mangueira' : r < .54 ? 'mata' : r < .7 ? 'araucaria' : r < .75 ? 'ipe' : r < .85 ? 'coqueiro' : 'mata_escura'; return r < .36 ? 'mata_escura' : r < .62 ? 'araucaria' : r < .82 ? 'mangueira' : r < .97 ? 'mata' : 'ipe'; };
-  const add = (x, y, anel) => MATA.push([x, y, .8 + rnd() * .45, tipo(anel), anel]);
-  for (let i = -1; i <= N; i += 1.3) { add(-1.4 - rnd() * 1.5, i + rnd() * .6, 0); add(i + rnd() * .6, N + 0.6 + rnd() * 1.5, 0); add(N + 0.6 + rnd() * 1.5, i + rnd() * .6, 0); }
-  for (let anel = 1; anel <= 3; anel++) for (let i = -2 - anel * 2; i <= N + anel * 2; i += 1.5) { const o = anel * 2.1; add(-1.6 - o - rnd(), i + rnd() * .8, anel); add(i + rnd() * .8, N + 0.8 + o + rnd(), anel); add(N + 0.8 + o + rnd(), i + rnd() * .8, anel); }
-  for (let i = 0; i <= N; i += 2.3) { const j = rnd() * .8; MATA.push([-0.5 - rnd() * .4, i + j, .8 + rnd() * .3, 'moita', -1]); MATA.push([i + j, N - 0.1 + rnd() * .4, .8 + rnd() * .3, 'moita', -1]); MATA.push([N - 0.1 + rnd() * .4, i + j, .8 + rnd() * .3, 'moita', -1]); } }
-const FLORES = []; { let sd = 3; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; const cores = ['#ff7eb6', '#fff', '#ffe14d', '#b48cff']; for (let i = 0; i < 40; i++) { const x = rnd() * N, y = rnd() * N; if (x > 5.5 && x < 14.5 && y > 5.5 && y < 14.5) continue; if (x > 14.5 && y > 5.8 && y < 14) continue; if (y > 14.5 && x > 6 && x < 14) continue; if (x < 5 && y < 5) continue; FLORES.push([x, y, cores[i % 4]]); } }
-
+const RIO = [-4.6, -2.6]; // faixa do rio (y)
+const hash = (x, y, k = 0) => { let h = Math.imul(Math.round(x * 7) + 1013, 73856093) ^ Math.imul(Math.round(y * 7) + 7919, 19349663) ^ Math.imul(k + 1, 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// área limpa da fazenda (sede, pasto, pomar) e faixa da roça, que desce conforme cresce
+function limpo(x, y, m = 0) {
+  if (y > RIO[0] - m && y < RIO[1] + m) return true;
+  if (x > -1.6 - m && x < 22.2 + m && y > RIO[1] - m && y < 21.6 + m) return true;
+  return x > 4.6 - m && x < 15.4 + m && y > 4 && y < fimRoca() + 1.6 + m;
+}
+function distLimpo(x, y) { for (let d = 0; d < 12; d += 0.5) if (limpo(x, y, d)) return d; return 12; }
+let MATA = [], FLORES = [], mapaDe = -1, MUNDO = null;
+function montaMapa() {
+  const yF = Math.max(21.6, fimRoca() + 1.6);
+  MUNDO = { x0: -15, x1: 37, y0: -16, y1: Math.min(yF + 14, 110) };
+  MATA = [];
+  for (let gy = MUNDO.y0; gy < MUNDO.y1; gy += 1.45) for (let gx = MUNDO.x0; gx < MUNDO.x1; gx += 1.45) {
+    const x = gx + hash(gx, gy, 1) * 0.9, y = gy + hash(gx, gy, 2) * 0.9; if (limpo(x, y, 0.35)) continue;
+    const d = distLimpo(x, y), r = hash(gx, gy, 3), anel = d < 2 ? 0 : d < 4.5 ? 1 : 2;
+    const tipo = anel === 0 ? (r < .3 ? 'mangueira' : r < .54 ? 'mata' : r < .7 ? 'araucaria' : r < .75 ? 'ipe' : r < .85 ? 'coqueiro' : 'mata_escura') : (r < .36 ? 'mata_escura' : r < .62 ? 'araucaria' : r < .82 ? 'mangueira' : r < .97 ? 'mata' : 'ipe');
+    MATA.push([x, y, .8 + hash(gx, gy, 4) * .45, tipo, anel]);
+    if (d < 1.2 && hash(gx, gy, 5) < .45) { const [mx, my] = [x + (hash(gx, gy, 6) - .5) * 1.2, y + (hash(gx, gy, 7) - .5) * 1.2]; if (!limpo(mx, my, 0.05) || limpo(mx, my, 0) && !limpo(mx, my, -0.6)) MATA.push([mx, my, .8 + hash(gx, gy, 8) * .3, 'moita', -1]); }
+  }
+  // flores soltas só na grama livre da fazenda
+  FLORES = []; const cores = ['#ff7eb6', '#fff', '#ffe14d', '#b48cff'];
+  for (let i = 0; i < 90 && FLORES.length < 36; i++) { const x = -1 + hash(i, 1, 9) * 23, y = -2 + hash(i, 2, 9) * 23;
+    const ocupado = (x > 5 && x < 15.5 && y > 4.5 && y < fimRoca() + 1) || (x > 15.6 && x < 21.2 && y > 6 && y < 15.2) || (x < 5.6 && y > 11.8 && y < 21.4) || (x < 5.5 && y < 5.5) || (y > 1 && y < 6 && x > 7 && x < 21) || (x > 0.5 && x < 4.5 && y > 8 && y < 11.5);
+    if (!ocupado && y > RIO[1] + 0.4) FLORES.push([x, y, cores[i % 4]]); }
+  mapaDe = fileirasRoca(); chaoCache = null;
+}
 let bichos = [];
 function montaBichos(compra = false) {
   const novos = [];
@@ -189,7 +214,7 @@ function tamanho() {
 }
 function centraliza() { const g = Math.min(1, (S.possui.galinha + S.possui.porco + S.qtdCanteiros / 8) / 30); zoom = Math.max(H > W ? 0.66 : 0.55, Math.min(1.2, W / (420 + g * 300))); const [sx, sy] = proj(6.5 + g * 3.5, 6.5 + g * 3.5); camX += W / 2 - sx; camY += H * 0.54 - sy; }
 const proj = (x, y) => [(x - y) * TW / 2 * zoom + camX, (x + y) * TH / 2 * zoom + camY];
-function limitaCam() { const [cx, cy] = proj(N / 2, N / 2); const mx = N * TW / 2 * zoom * 0.7, my = N * TH / 2 * zoom * 0.9; if (cx < W / 2 - mx) camX += W / 2 - mx - cx; if (cx > W / 2 + mx) camX -= cx - W / 2 - mx; if (cy < H / 2 - my) camY += H / 2 - my - cy; if (cy > H / 2 + my) camY -= cy - H / 2 - my; }
+function limitaCam() { const wx = ((W / 2 - camX) / (32 * zoom) + (H / 2 - camY) / (16 * zoom)) / 2, wy = ((H / 2 - camY) / (16 * zoom) - (W / 2 - camX) / (32 * zoom)) / 2; const nx = Math.min(21, Math.max(0, wx)), ny = Math.min(Math.max(19, fimRoca()), Math.max(-1, wy)); if (nx !== wx || ny !== wy) { const [px, py] = proj(nx, ny); camX += W / 2 - px; camY += H / 2 - py; } }
 function zoomEm(f, px = W / 2, py = H / 2) { const z0 = zoom; zoom = Math.min(1.9, Math.max(0.5, zoom * f)); const k = zoom / z0; camX = px - (px - camX) * k; camY = py - (py - camY) * k; limitaCam(); }
 $('zMais').onclick = () => zoomEm(1.2); $('zMenos').onclick = () => zoomEm(1 / 1.2);
 addEventListener('resize', () => { const cx = W / 2, cy = H / 2; tamanho(); camX += W / 2 - cx; camY += H / 2 - cy; limitaCam(); });
@@ -226,10 +251,10 @@ function estadoCanteiro(i) {
 function colher(i, silencioso) {
   const st = estadoCanteiro(i); if (!st.pronto) return 0;
   const s = st.s, v = recompSemente(s);
-  ganhar(v); S.colheitas++; S.canteiros[i] = null; if (!S.albumS.includes(s.id)) S.albumS.push(s.id);
+  ganhar(v); S.colheitas++; S.canteiros[i] = null; if (!S.albumS.includes(s.id)) S.albumS.push(s.id); guardaNaDespensa(s.id);
   if (s.efeito === 'pamonha') addBuff({ id: 'pamonha', nome: `Pamonha: toque x${tem('m5') ? 6 : 3}`, toque: tem('m5') ? 6 : 3, fim: Date.now() + 60000 });
   if (s.efeito === 'sol') addBuff({ id: 'sol-g', nome: 'Girassol: produção x2', mult: 2, fim: Date.now() + 600000 });
-  const [x, y] = CAMPO[i]; pulos.push({ wx: x, wy: y, id: s.id, t: 0 }); if (silencioso) voar(x, y, voo.length * 0.035); else { flutua(x, y, '+' + fmt(v), '#ffe14d', 40); voar(x, y, 0); som('colhe'); }
+  const [x, y] = campo(i); pulos.push({ wx: x, wy: y, id: s.id, t: 0 }); if (silencioso) voar(x, y, voo.length * 0.035); else { flutua(x, y, '+' + fmt(v), '#ffe14d', 40); voar(x, y, 0); som('colhe'); }
   return v;
 }
 function plantar(i, sid) {
@@ -292,27 +317,37 @@ function pegaJoaninha(forcar) {
 let tempo = 0, prontos = 0;
 function desenha() {
   c.setTransform(DPR, 0, 0, DPR, 0, 0); c.imageSmoothingEnabled = false;
-  c.fillStyle = "#2e6d1b"; c.fillRect(0, 0, W, H);
   const s = zoom; alvos = []; const spr = DES.spr, cx = DES.caixaSpr;
+  if (MUNDO && mapaDe !== fileirasRoca()) montaMapa();
+  { const pm = padraoMata(); c.fillStyle = '#1d4a14'; c.fillRect(0, 0, W, H); if (pm) { c.save(); c.translate(camX, camY); c.scale(s, s); c.fillStyle = pm; c.fillRect(-camX / s, -camY / s, W / s, H / s); c.restore(); } }
   // chão pronto numa imagem só (grama, rio, caminho)
   const ch = chao();
   if (ch) c.drawImage(ch.cv, camX - ch.ox * s, camY - ch.oy * s, ch.cv.width * s, ch.cv.height * s);
   // brilho da água
   c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(1, 1.5 * s);
-  for (let i = 0; i < 9; i++) { const k = ((tempo * 0.04 + i / 9) % 1) * (N + 10) - 5; const [x1, y1] = proj(k, -3 + (i % 2) * 0.9); c.globalAlpha = 0.5 + 0.5 * Math.sin(tempo * 2 + i); c.beginPath(); c.moveTo(x1 - 6 * s, y1); c.lineTo(x1 + 6 * s, y1 + 3 * s); c.stroke(); }
+  for (let i = 0; i < 24; i++) { const k = ((tempo * 0.03 + i / 24) % 1) * 56 - 16; const [x1, y1] = proj(k, RIO[0] + 0.5 + (i % 2) * 1.0); c.globalAlpha = 0.5 + 0.5 * Math.sin(tempo * 2 + i); c.beginPath(); c.moveTo(x1 - 6 * s, y1); c.lineTo(x1 + 6 * s, y1 + 3 * s); c.stroke(); }
   c.globalAlpha = 1;
   const somb = (px, py, rx) => { c.fillStyle = 'rgba(20,40,10,.22)'; c.beginPath(); c.ellipse(px, py, rx * s, rx * 0.45 * s, 0, 0, 7); c.fill(); };
   // itens ordenados por profundidade
   const itens = [];
-  MATA.forEach(([x, y, k, n, anel], i) => itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); if (px < -90 * s || px > W + 90 * s || py < -20 || py > H + 160 * s) return; if (anel >= 0) somb(px, py, 18 * k); spr(c, anel >= 2 ? n + '_e' : n, px, py, s, k * (n === 'ipe' ? 0.8 : 0.95), i % 2 === 1); } }));
+  MATA.forEach(([x, y, k, n, anel], i) => { const [qx, qy] = proj(x, y); if (qx < -90 * s || qx > W + 90 * s || qy < -20 || qy > H + 160 * s) return; itens.push({ d: x + y, f: () => { const [px, py] = [qx, qy]; if (anel >= 0) somb(px, py, 18 * k); spr(c, anel >= 2 ? n + '_e' : n, px, py, s, k * (n === 'ipe' ? 0.8 : 0.95), i % 2 === 1); } }); });
   FLORES.forEach(([x, y, cor], i) => itens.push({ d: x + y - 0.5, f: () => { const [px, py] = proj(x, y); if (i % 4 === 0) { spr(c, 'arbusto', px, py, s); return; } const q = Math.max(1, Math.round(2 * s)); c.fillStyle = cor; c.fillRect(px - q, py - 2 * q, q * 2, q * 2); c.fillRect(px + 3 * q, py - q, q * 2, q * 2); c.fillRect(px - 4 * q, py, q * 2, q * 2); c.fillStyle = '#ffe14d'; c.fillRect(px - q / 2, py - 1.5 * q, q, q); } }));
-  // cerca do pasto
-  const cantos = [[PASTO.x0 - .3, PASTO.y0 - .3], [PASTO.x1 + .3, PASTO.y0 - .3], [PASTO.x1 + .3, PASTO.y1 + .3], [PASTO.x0 - .3, PASTO.y1 + .3]];
-  for (let k = 0; k < 4; k++) { const [ax, ay] = cantos[k], [bx, by] = cantos[(k + 1) % 4]; const n = Math.round(Math.hypot(bx - ax, by - ay) / 0.9); for (let i = 0; i < n; i++) { if (k === 3 && i === Math.floor(n / 2)) continue; const mx = ax + (bx - ax) * (i + .5) / n, my = ay + (by - ay) * (i + .5) / n; itens.push({ d: mx + my, f: () => { const [px, py] = proj(mx, my); spr(c, 'cerca', px, py, s, 1, k % 2 === 0); } }); } }
+  // cerca do pasto: mourões a cada meio lote e duas ripas contínuas (sem vão para os bichos fugirem)
+  { const m = 0.35, cantos = [[PASTO.x0 - m, PASTO.y0 - m], [PASTO.x1 + m, PASTO.y0 - m], [PASTO.x1 + m, PASTO.y1 + m], [PASTO.x0 - m, PASTO.y1 + m]];
+    const q = Math.max(1, Math.round(2 * s));
+    for (let k = 0; k < 4; k++) { const [ax, ay] = cantos[k], [bx, by] = cantos[(k + 1) % 4]; const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 0.5));
+      for (let i = 0; i < n; i++) { const x1 = ax + (bx - ax) * i / n, y1 = ay + (by - ay) * i / n, x2 = ax + (bx - ax) * (i + 1) / n, y2 = ay + (by - ay) * (i + 1) / n;
+        const porteira = k === 0 && i >= Math.floor(n / 2) - 1 && i <= Math.floor(n / 2);
+        itens.push({ d: (x1 + x2) / 2 + (y1 + y2) / 2, f: () => { const [p1x, p1y] = proj(x1, y1), [p2x, p2y] = proj(x2, y2);
+          const ripa = (h, cor) => { c.strokeStyle = '#3b2412'; c.lineWidth = 4 * q; c.beginPath(); c.moveTo(p1x, p1y - h * s); c.lineTo(p2x, p2y - h * s); c.stroke(); c.strokeStyle = cor; c.lineWidth = 2 * q; c.stroke(); };
+          ripa(9, '#a8703a'); ripa(19, porteira ? '#d9a460' : '#b97c40');
+          if (porteira) { c.strokeStyle = '#3b2412'; c.lineWidth = 3 * q; c.beginPath(); c.moveTo(p1x, p1y - 9 * s); c.lineTo(p2x, p2y - 19 * s); c.stroke(); c.strokeStyle = '#d9a460'; c.lineWidth = 1.5 * q; c.stroke(); }
+          const mourao = (x, y) => { c.fillStyle = '#3b2412'; c.fillRect(x - 3 * q, y - 26 * s - q, 6 * q, 26 * s + 2 * q); c.fillStyle = '#7a4a22'; c.fillRect(x - 2 * q, y - 26 * s, 4 * q, 26 * s); c.fillStyle = '#b97c40'; c.fillRect(x - 2 * q, y - 26 * s, 4 * q, 2 * q); };
+          mourao(p1x, p1y); if (i === n - 1) mourao(p2x, p2y); } }); } } }
   // canteiros
   prontos = 0;
   for (let i = 0; i < S.qtdCanteiros; i++) {
-    const [x, y] = CAMPO[i], st = estadoCanteiro(i); if (st.pronto) prontos++;
+    const [x, y] = campo(i), st = estadoCanteiro(i); if (st.pronto) prontos++;
     itens.push({ d: x + y - 0.9, f: () => { const [px, py] = proj(x, y); spr(c, 'terra', px, py, s); alvos.push({ x0: px - 30 * s, x1: px + 30 * s, y0: py - 28 * s, y1: py + 16 * s, tipo: 'canteiro', i }); } });
     if (!st.vazio) itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y);
       if (st.frac < 0.55) spr(c, 'broto', px, py, s, 0.7 + st.frac * 0.6);
@@ -320,17 +355,18 @@ function desenha() {
       if (st.pronto) D.brilho(c, px, py, s, tempo + i); } });
   }
   // canteiro para arar
-  if (S.qtdCanteiros < E.CANTEIRO.max) { const [x, y] = CAMPO[S.qtdCanteiros]; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); const pul = 1 + Math.sin(tempo * 4) * 0.04; DES.losango(c, px, py, TW / 2 * s * .84 * pul, TH / 2 * s * .84 * pul); c.fillStyle = 'rgba(255,255,255,.18)'; c.fill(); c.setLineDash([5 * s, 4 * s]); c.strokeStyle = '#fff'; c.lineWidth = 2 * s; c.stroke(); c.setLineDash([]); c.fillStyle = '#fff'; c.strokeStyle = '#3b6d12'; c.lineWidth = 3 * s; c.font = `800 ${20 * s}px "Baloo 2", Nunito`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('+', px, py - 4 * s); c.fillText('+', px, py - 4 * s); { const t2 = fmt(custoArar()); c.font = `800 ${Math.max(10, 11 * s)}px "Baloo 2", Nunito`; c.lineWidth = 3; c.strokeStyle = '#3b2412'; c.fillStyle = S.saldo >= custoArar() ? '#ffe14d' : '#ffb3a6'; c.strokeText(t2, px, py + 10 * s); c.fillText(t2, px, py + 10 * s); } alvos.push({ x0: px - 28 * s, x1: px + 28 * s, y0: py - 14 * s, y1: py + 14 * s, tipo: 'arar' }); } }); }
+  if (S.qtdCanteiros < E.CANTEIRO.max) { const [x, y] = campo(S.qtdCanteiros); itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); const pul = 1 + Math.sin(tempo * 4) * 0.04; DES.losango(c, px, py, TW / 2 * s * .84 * pul, TH / 2 * s * .84 * pul); c.fillStyle = 'rgba(255,255,255,.18)'; c.fill(); c.setLineDash([5 * s, 4 * s]); c.strokeStyle = '#fff'; c.lineWidth = 2 * s; c.stroke(); c.setLineDash([]); c.fillStyle = '#fff'; c.strokeStyle = '#3b6d12'; c.lineWidth = 3 * s; c.font = `800 ${20 * s}px "Baloo 2", Nunito`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('+', px, py - 4 * s); c.fillText('+', px, py - 4 * s); { const t2 = isFinite(custoArar()) ? fmt(custoArar()) : 'Limite do desafio'; c.font = `800 ${Math.max(10, 11 * s)}px "Baloo 2", Nunito`; c.lineWidth = 3; c.strokeStyle = '#3b2412'; c.fillStyle = S.saldo >= custoArar() ? '#ffe14d' : '#ffb3a6'; c.strokeText(t2, px, py + 10 * s); c.fillText(t2, px, py + 10 * s); } alvos.push({ x0: px - 28 * s, x1: px + 28 * s, y0: py - 14 * s, y1: py + 14 * s, tipo: 'arar' }); } }); }
   // enfeites fixos: cerejeiras, poço, espantalho
   for (const [x, y] of [[1.2, 5.6], [5.6, 1.2]]) itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); somb(px, py, 16); spr(c, 'cerejeira', px, py, s, 1, x > y); alvos.push({ ...cx('cerejeira', px, py, s), tipo: 'casa', x, y }); } });
   for (const [n, x, y] of [['poco', 1.1, 3.4], ['espantalho', 5.3, 14.2]]) itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); spr(c, n, px, py, s); alvos.push({ ...cx(n, px, py, s), tipo: 'casa', x, y }); } });
   // casa (sempre)
-  { const [x, y] = SEDE.casa; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); spr(c, 'casa', px, py, s); fumaca(px + 14 * s, py - 122 * s, s); alvos.push({ ...cx('casa', px, py, s, 1, .4), tipo: 'casa', x, y }); } }); }
+  { const [x, y] = SEDE.casa; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); const fc = faseCasa(); spr(c, fc, px, py, s); fumaca(px + 14 * s, py - (fc === 'casa' ? 122 : fc === 'casa2' ? 140 : 160) * s, s); alvos.push({ ...cx(fc, px, py, s, 1, .4), tipo: 'casa', x, y }); } }); }
   // construções e árvores compradas
   const lugar = (id, pos) => { const q = Math.min(LIMITE[id], S.possui[id]); for (let i = 0; i < q; i++) { let [x, y] = pos[i]; let vira = i % 2 === 1; if (id === 'trator') { const L = ROTA_TRATOR.x1 - ROTA_TRATOR.x0, u = (tempo * 0.55 + i * L * 2 / 3) % (2 * L); x = ROTA_TRATOR.x0 + (u < L ? u : 2 * L - u); y = ROTA_TRATOR.y - (i % 2) * 0.5; vira = u >= L; } itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); if (id === 'pomar' || id === 'colmeia' || id === 'trator') somb(px, py, id === 'pomar' ? 16 : 12); const bal = id === 'pomar' ? 1 + Math.sin(tempo * 1.5 + i) * 0.012 : 1; if (id === 'moinho') { spr(c, 'torre', px, py, s); pas(px - 5 * 1.3 * s, py - 57.5 * 1.3 * s, s, tempo * 1.6 + i); } else spr(c, id, px, py, s, bal, vira); alvos.push({ ...cx(id, px, py, s), tipo: 'prod', id, x, y }); } }); } };
   lugar('pomar', POMAR); lugar('colmeia', COLMEIAS);
   for (const id of ['estufa', 'moinho', 'trator', 'cooperativa']) lugar(id, SEDE[id]);
   for (const b of bichos) if (b.nasce !== -1) itens.push({ d: b.x + b.y, f: () => { const [px, py] = proj(b.x, b.y); const kn = b.nasce >= 1 ? 1 : 1 + 2.7 * Math.pow(b.nasce - 1, 3) + 1.7 * Math.pow(b.nasce - 1, 2); const pulo = Math.sin(b.pulo * Math.PI) * 14 * s; const passo = Math.abs(Math.sin((tempo + b.fase) * 8)) * (b.espera > 0 ? 0 : 1.5) * s; somb(px, py, { pintinho: 6, galinha: 8, porco: 11, vaca: 14 }[b.id]); spr(c, b.id, px, py - pulo - passo, s, Math.max(0.01, kn), b.v < 0); alvos.push({ ...cx(b.id, px, py - pulo, s, 1, .5), tipo: 'bicho', b }); } });
+  desenhaCaminhao(itens, s);
   itens.sort((a, b) => a.d - b.d); for (const it of itens) it.f();
   for (const p of poofs) { const [px, py] = proj(p.wx, p.wy); for (let k = 0; k < 8; k++) { const a = k * 0.785, r = (8 + p.t * 34) * s, q = (10 - p.t * 7) * s; c.globalAlpha = 1 - p.t; c.fillStyle = k % 2 ? '#ffffff' : '#fff2c4'; c.fillRect(px + Math.cos(a) * r - q / 2, py - 18 * s + Math.sin(a) * r * 0.6 - q / 2, q, q); } } c.globalAlpha = 1;
   for (const p of pulos) { const [px, py] = proj(p.wx, p.wy); c.globalAlpha = 1 - p.t * p.t; spr(c, p.id, px, py - Math.sin(p.t * Math.PI) * 40 * s - p.t * 20 * s, s, 1 + p.t * 0.3); } c.globalAlpha = 1;
@@ -339,6 +375,7 @@ function desenha() {
   // passarinhos
   c.fillStyle = '#3b2412'; for (const p of passaros) { const b = Math.sin(tempo * 14 + p.fase) > 0 ? 1 : 0, q = 2; const x = Math.round(p.x), y = Math.round(p.y + Math.sin(tempo * 2 + p.fase) * 4); c.fillRect(x - 3 * q, y - b * q, 2 * q, q); c.fillRect(x - q, y, 2 * q, q); c.fillRect(x + q, y - b * q, 2 * q, q); }
   noite();
+  desenhaChuva();
   // flutuantes
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const f of flut) { const [px, py] = proj(f.wx, f.wy); const a = (1 - f.t) * (f.leve ? 0.75 : 1); c.globalAlpha = Math.max(0, a); c.font = `800 ${Math.max(f.leve ? 12 : 14, (f.leve ? 15 : 20) * s)}px "Baloo 2", Nunito`; c.lineWidth = 4; c.strokeStyle = '#3b2412'; const yy = py - f.alto * s - f.t * 50; c.strokeText(f.txt, px, yy); c.fillStyle = f.cor; c.fillText(f.txt, px, yy); c.globalAlpha = 1; }
@@ -359,7 +396,7 @@ function desenha() {
 }
 // dia e noite: um ciclo a cada 7 minutos, no relógio real
 const CICLO = 420;
-const VAGA = []; { let sd = 11; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < 12; i++) VAGA.push({ x: [0.2, N - 0.6, 7][i % 3] + rnd() * (i % 3 === 2 ? 7 : 1.2), y: i % 3 === 2 ? N - 1.2 - rnd() * 3 : 2 + rnd() * (N - 4), f: rnd() * 6.28 }); for (let i = 0; i < 8; i++) VAGA.push({ x: 3 + rnd() * 11, y: 3 + rnd() * 11, f: rnd() * 6.28 }); }
+const VAGA = []; { let sd = 11; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < 12; i++) VAGA.push({ x: [-1, 21.6, 7][i % 3] + rnd() * (i % 3 === 2 ? 7 : 1.2), y: i % 3 === 2 ? 20 + rnd() * 1.5 : 1 + rnd() * 18, f: rnd() * 6.28 }); for (let i = 0; i < 8; i++) VAGA.push({ x: 3 + rnd() * 11, y: 3 + rnd() * 11, f: rnd() * 6.28 }); }
 const vagaPegos = new Map(); let avisouNoite = -1;
 function luzDoDia() { const u = (Date.now() / 1000 % CICLO) / CICLO; const sm = v => v * v * (3 - 2 * v);
   const n = u < .58 ? 0 : u < .68 ? sm((u - .58) / .1) : u < .9 ? 1 : sm(1 - (u - .9) / .1);
@@ -373,7 +410,7 @@ function noite() { const L = luzDoDia(), s = zoom; if (L.n < 0.01 && L.q < 0.01)
   c.globalCompositeOperation = 'lighter';
   const luz = (x, y, r, a, cor) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${cor},${a})`); g.addColorStop(1, `rgba(${cor},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
   const a = L.n * (0.85 + Math.sin(tempo * 3) * 0.05);
-  { const [px, py] = proj(...SEDE.casa); for (const [dx, dy] of [[-45, -32], [-17, -32]]) { luz(px + dx * s, py + dy * s, 34 * s, a * .75, '255,200,110'); c.fillStyle = `rgba(255,214,120,${a * .55})`; c.fillRect(px + (dx - 6) * s, py + (dy - 6) * s, 12 * s, 11 * s); } luz(px + 36 * s, py - 34 * s, 30 * s, a * .45, '255,190,100'); luz(px, py - 30 * s, 110 * s, a * .22, '255,170,90'); }
+  { const [px, py] = proj(...SEDE.casa); const fc = faseCasa(); for (const [dx, dy] of fc === 'casa' ? [[-45, -32], [-17, -32]] : fc === 'casa2' ? [[-30, -40], [10, -40], [-30, -80]] : [[-50, -45], [0, -45], [40, -50], [-20, -95]]) { luz(px + dx * s, py + dy * s, 34 * s, a * .75, '255,200,110'); if (fc === 'casa') { c.fillStyle = `rgba(255,214,120,${a * .55})`; c.fillRect(px + (dx - 6) * s, py + (dy - 6) * s, 12 * s, 11 * s); } } luz(px + 36 * s, py - 34 * s, 30 * s, a * .45, '255,190,100'); luz(px, py - 30 * s, 110 * s, a * .22, '255,170,90'); }
   for (let i = 0; i < Math.min(3, S.possui.estufa); i++) { const [px, py] = proj(...SEDE.estufa[i]); luz(px, py - 36 * s, 80 * s, a * .35, '190,255,150'); }
   if (S.possui.cooperativa) { const [px, py] = proj(...SEDE.cooperativa[0]); luz(px, py - 40 * s, 90 * s, a * .3, '255,196,110'); }
   { const [px, py] = proj(1.1, 3.4); luz(px, py - 50 * s, 60 * s, a * .4, '255,210,140'); }
@@ -390,23 +427,38 @@ function pas(x, y, s, a) { const q = Math.max(1, Math.round(2 * s)); c.save(); c
 // fumaça da chaminé
 function fumaca(x, y, s) { for (let k = 0; k < 3; k++) { const f = ((tempo * 0.35 + k / 3) % 1); c.globalAlpha = 0.55 * (1 - f); c.fillStyle = '#f4f1ea'; const r = (3 + f * 6) * s; c.fillRect(Math.round(x + f * 10 * s - r), Math.round(y - f * 34 * s - r), r * 2, r * 2); } c.globalAlpha = 1; }
 // chão desenhado uma vez numa imagem grande
-let chaoCache = null;
+let chaoCache = null, fundoMata = null;
 function chao() {
   if (chaoCache) return chaoCache;
   if (!DES.carregado()) return null;
-  const M = 9, ox = (N + 2 * M) * 32 + 32, oy = M * 16 + 48; const cv2 = document.createElement('canvas'); cv2.width = ox * 2; cv2.height = (N + M) * 32 + oy + 40;
+  if (!MUNDO || mapaDe !== fileirasRoca()) montaMapa();
+  const { x0, x1, y0, y1 } = MUNDO, nx = x1 - x0, ny = y1 - y0;
+  const ox = (y1 - 1 - x0) * 32 + 64, oy = 64; const cv2 = document.createElement('canvas'); cv2.width = (nx + ny) * 32 + 128; cv2.height = (nx + ny) * 16 + 128;
   const g = cv2.getContext('2d'); g.imageSmoothingEnabled = false;
   const gr = document.createElement('canvas'); gr.width = gr.height = 64; { const q = gr.getContext('2d'); if (DES.IMG.grama.naturalWidth) q.drawImage(DES.IMG.grama, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = 0.3; q.fillStyle = '#66c63e'; q.fillRect(0, 0, 64, 64); }
   const gr2 = document.createElement('canvas'); gr2.width = gr2.height = 64; { const q = gr2.getContext('2d'); q.drawImage(gr, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = 0.07; q.fillStyle = '#143d05'; q.fillRect(0, 0, 64, 64); }
-  const caminho = new Set(['4,4', '4,3', '5,4', '5,5']); for (let x = 5; x <= 14; x++) caminho.add(x + ',5');
-  for (let y = -M; y < N + M; y++) for (let x = -M; x < N + M; x++) {
-    const px = (x - y) * 32 + ox, py = (x + y + 1) * 16 + oy;
-    const n = y <= -3 && y >= -4 ? 'agua' : caminho.has(x + ',' + y) ? 'caminho' : 'grama';
-    const im = n === 'grama' ? ((x + y) & 1 ? gr2 : gr) : DES.IMG[n]; if (im.width) g.drawImage(im, px - 32, py - 39, 64, 64);
+  const gr3 = document.createElement('canvas'); gr3.width = gr3.height = 64; { const q = gr3.getContext('2d'); q.drawImage(gr, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = 0.28; q.fillStyle = '#0d3a06'; q.fillRect(0, 0, 64, 64); }
+  // estrada, carreadores da roça e trilha da casa
+  const caminho = new Set(['4,4', '4,3', '5,4', '5,5']); for (let x = 5; x <= 15; x++) caminho.add(x + ',5');
+  const fim = fimRoca(); for (let y = 6; y <= fim; y++) { caminho.add('10,' + y); caminho.add('5,' + y); caminho.add('15,' + y); }
+  for (let r = 1; r <= fileirasRoca(); r++) for (let x = 5; x <= 15; x++) caminho.add(x + ',' + (ROCA_Y + r * PASSO - 1));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const px = (x - y) * 32 + ox, py = (x + y - x0 - y0 + 1) * 16 + oy;
+    const agua = y + 0.5 > RIO[0] && y + 0.5 < RIO[1];
+    if (!agua && !limpo(x + .5, y + .5, 2.2)) continue; // longe da fazenda: a copa da mata (fundo) aparece
+    const n = agua ? 'agua' : caminho.has(x + ',' + y) ? 'caminho' : 'grama';
+    const im = n === 'grama' ? (limpo(x + .5, y + .5) ? ((x + y) & 1 ? gr2 : gr) : gr3) : DES.IMG[n]; if (im.width) g.drawImage(im, px - 32, py - 39, 64, 64);
   }
-  chaoCache = { cv: cv2, ox, oy }; return chaoCache;
+  chaoCache = { cv: cv2, ox, oy: oy - (x0 + y0) * 16 }; return chaoCache; // oy: linha do ponto (0,0) do mundo
 }
-
+// fundo além do mapa: copa de mata fechada, para a fazenda nunca "acabar" na tela
+function padraoMata() {
+  if (fundoMata || !DES.IMG.mata_escura || !DES.IMG.mata_escura.naturalWidth) return fundoMata;
+  const t = document.createElement('canvas'); t.width = 96; t.height = 64; const q = t.getContext('2d'); q.imageSmoothingEnabled = false;
+  q.fillStyle = '#1b4512'; q.fillRect(0, 0, 96, 64); q.filter = 'brightness(.5) saturate(.75)';
+  for (const [x, y] of [[0, -28], [48, 4], [96, -28], [0, 36], [96, 36], [48, -60]]) q.drawImage(DES.IMG.mata_escura, x - 40, y - 8, 80, 96);
+  fundoMata = c.createPattern(t, 'repeat'); return fundoMata;
+}
 // ---------- toque e arraste ----------
 const toques = new Map(); let arrastou = false, pinca = 0;
 cv.addEventListener('pointerdown', ev => { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY }); arrastou = false; if (toques.size === 2) { const [a, b] = [...toques.values()]; pinca = Math.hypot(a.x - b.x, a.y - b.y); } });
@@ -429,13 +481,15 @@ function tocar(x, y) {
   faisca(x, y);
   if (!S.dicaVista) { S.dicaVista = true; $('dicaIni').hidden = true; }
   if (alvo.tipo === 'joaninha') return pegaJoaninha();
+  if (alvo.tipo === 'fruta') return pegaFruta(alvo.f, (alvo.x0 + alvo.x1) / 2, (alvo.y0 + alvo.y1) / 2);
+  if (alvo.tipo === 'caminhao') return abreFeira();
   if (alvo.tipo === 'vagalume') { vagaPegos.set(alvo.i, alvo.id); const v = porSegSemBuff() * 30 + 5; ganhar(v); faisca(alvo.px, alvo.py); for (let k = 0; k < 3; k++) faisca(alvo.px + (k - 1) * 14, alvo.py - 6); aviso('Vaga-lume! +' + fmt(v)); som('colhe'); return; }
   if (alvo.tipo === 'moeda') { const v = porSegSemBuff() * 30 + 10; ganhar(v); moedasCai = moedasCai.filter(m => m !== alvo.m); aviso('+' + fmt(v)); som('colhe'); return; }
   if (alvo.tipo === 'bicho') { alvo.b.pulo = 1; ganhaToque(alvo.b.x, alvo.b.y); som('bicho'); return; }
   if (alvo.tipo === 'casa' || alvo.tipo === 'prod') { ganhaToque(alvo.x, alvo.y); som('toque'); return; }
   if (alvo.tipo === 'arar') { const cst = custoArar(); if (S.saldo >= cst) { S.saldo -= cst; S.qtdCanteiros++; som('compra'); aviso('Canteiro arado!'); } else aviso(`Arar custa ${fmt(cst)}`); return; }
   if (alvo.tipo === 'canteiro') {
-    const i = alvo.i, st = estadoCanteiro(i), [wx, wy] = CAMPO[i];
+    const i = alvo.i, st = estadoCanteiro(i), [wx, wy] = campo(i);
     if (st.vazio) return abreSementes(i);
     if (st.pronto) return colher(i);
     S.canteiros[i].rega = (S.canteiros[i].rega || 0) + E.REGA_SEG;
@@ -453,11 +507,11 @@ function desenhaLista() {
       const visivel = S.possui[p.id] > 0 || S.totalVida >= p.custo * 0.4 || p.id === 'pintinho';
       if (!visivel) { h += `<div class="item oculto"><canvas data-ic="${p.id}" data-sil="1"></canvas><span><span class="nome">???</span><span class="sub">Junte ${fmt(p.custo * 0.4)} no total para descobrir</span></span></div>`; break; }
       const cst = custoProd(p, lote), pode = S.saldo >= cst;
-      h += `<button class="item ${pode ? 'pode' : ''}" data-p="${p.id}"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}</span><span class="sub">${p.frase} Cada um: +${fmt(prodDe(p.id))}/s</span>${barraMarco(p.id)}<span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span></span><span class="qtd">${S.possui[p.id]}</span></button>`;
+      h += `<button class="item ${pode ? 'pode' : ''}" data-p="${p.id}"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}</span><span class="sub">${p.frase} Cada um: +${fmt(prodDe(p.id))}/s</span>${barraMarco(p.id)}<span class="preco">${isFinite(cst) ? `<img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}` : 'Proibido no desafio'}</span></span><span class="qtd">${S.possui[p.id]}</span></button>`;
     }
   } else if (aba === 'cant') {
     const cst = custoArar(), cheio = S.qtdCanteiros >= E.CANTEIRO.max;
-    h = `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} de ${E.CANTEIRO.max}.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
+    h = `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} canteiros em ${Math.ceil(S.qtdCanteiros / 16)} talhão(ões); a roça cresce sem limite, abrindo a mata.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
       E.SEMENTES.map(s => `<div class="item" style="${nivel() >= s.nivel ? '' : 'opacity:.5'}"><canvas data-ic="${s.id}"></canvas><span><span class="nome">${s.nome}</span><span class="sub">${nivel() >= s.nivel ? `${fmtT(s.tempo / velCresc())} · semente ${fmt(custoSemente(s))} · colhe ~${fmt(recompSemente(s))}. ${s.desc}` : `Libera no nível ${s.nivel}`}</span></span></div>`).join('');
   } else {
     const l = melhoriasDisponiveis();
@@ -496,7 +550,7 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b
 $('lote').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; lote = +b.dataset.n; $('lote').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenhaLista(); });
 
 // ---------- menu, renascimento e árvore ----------
-const ganhoRenascer = () => Math.max(0, Math.floor((E.nivelPrestigio(S.totalVida) - S.sementes) * (tem('flor') ? 1.1 : 1)));
+const ganhoRenascer = () => Math.max(0, Math.floor((E.nivelPrestigio(S.totalVida - (S.baseHeranca || 0)) * multMedalhas() - S.sementes) * (tem('flor') ? 1.1 : 1)));
 function abreMenu() {
   const st = [['Produção', fmt(porSegSemBuff()) + '/s'], ['Por toque', fmt(valorToque())], ['Nesta safra', fmt(S.totalSafra)], ['Na vida toda', fmt(S.totalVida)], ['Toques', fmt(S.toques)], ['Colheitas', fmt(S.colheitas)], ['Joaninhas', S.joaninhas], ['Renascimentos', S.renascimentos], ['Sementes crioulas', S.sementes + ' (+' + Math.round(S.sementes * bonusSemente() * 100) + '%)']];
   $('estat').innerHTML = '<div class="stats">' + st.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('') + '</div>';
@@ -506,6 +560,8 @@ function abreMenu() {
   $('fitas').innerHTML = FITAS.map(f => `<div class="fita ${S.fitas.includes(f.id) ? '' : 'nao'}" title="${f.nome}" role="img" aria-label="${f.nome}${S.fitas.includes(f.id) ? '' : ' (ainda não)'}"><img class="pxi" src="img/i_fita.png" alt="" style="width:80%;height:80%"></div>`).join('');
   const g = ganhoRenascer();
   $('txtPrest').innerHTML = `Renascer zera moedas, bichos, construções, melhorias e canteiros. Ficam as fitas, a Árvore do Sítio e você ganha <b>${g} semente${g === 1 ? '' : 's'} crioula${g === 1 ? '' : 's'}</b>: cada uma dá +${Math.round(bonusSemente() * 100)}% de produção para sempre e compra galhos na árvore. ` + (g < 1 ? `A próxima semente vem com ${fmt(Math.pow(S.sementes + 1, 3) * E.PRESTIGIO_DIV)} juntadas na vida.` : '');
+  $('txtDesafios').innerHTML = S.renascimentos ? DESAFIOS.map(d => `<div class="desafio ${S.desafiosFeitos.includes(d.id) ? 'feito' : ''}"><b>${d.nome}</b>${S.desafio === d.id ? ' <small class="tag">em andamento</small>' : S.desafiosFeitos.includes(d.id) ? ' <small class="tag">vencido</small>' : ''}<br><small>${d.regra} Meta: ${fmt(d.meta)} numa safra.</small></div>`).join('') + `<p class="dica">Cada desafio vencido dá +${BONUS_DESAFIO * 100}% de produção para sempre (${S.desafiosFeitos.length}/${DESAFIOS.length}). Você escolhe um ao renascer.</p>` : '<p class="dica">Liberam depois do primeiro renascimento.</p>';
+  $('txtHeranca').innerHTML = textoHeranca(); $('btHeranca').hidden = ganhoHeranca() < 1;
   $('btPrest').textContent = g >= 1 ? `Renascer (+${g} sementes)` : 'Ver a Árvore do Sítio';
   $('dlgMenu').showModal();
 }
@@ -539,7 +595,7 @@ $('btRecomecar').onclick = () => { const r = modoRenascer; $('dlgArvore').close(
 $('btFechaArv').onclick = () => $('dlgArvore').close();
 $('dlgArvore').addEventListener('cancel', ev => { if (modoRenascer) ev.preventDefault(); });
 function recomecarSafra() {
-  const manter = { totalVida: S.totalVida, toques: S.toques, colheitas: S.colheitas, joaninhas: S.joaninhas, fitas: S.fitas, arvore: S.arvore, sementes: S.sementes, sementesLivres: S.sementesLivres, renascimentos: S.renascimentos, som: S.som, inicio: S.inicio, dicaVista: true, ultSemente: S.ultSemente, albumP: S.albumP, albumS: S.albumS, tiposJoaninha: S.tiposJoaninha, encFeitas: S.encFeitas, tipo: S.tipo };
+  const manter = { totalVida: S.totalVida, toques: S.toques, colheitas: S.colheitas, joaninhas: S.joaninhas, fitas: S.fitas, arvore: S.arvore, sementes: S.sementes, sementesLivres: S.sementesLivres, renascimentos: S.renascimentos, som: S.som, inicio: S.inicio, dicaVista: true, ultSemente: S.ultSemente, albumP: S.albumP, albumS: S.albumS, tiposJoaninha: S.tiposJoaninha, encFeitas: S.encFeitas, tipo: S.tipo, despensa: S.despensa, albumR: S.albumR, receitas: S.receitas, caminhao: S.caminhao, viagens: S.viagens, chuvaProx: S.chuvaProx, chuvas: S.chuvas, desafiosFeitos: S.desafiosFeitos, medalhas: S.medalhas, herancas: S.herancas, baseHeranca: S.baseHeranca };
   S = Object.assign(estadoNovo(), manter);
   if (tem('t1')) S.qtdCanteiros += 2; if (tem('t5')) S.qtdCanteiros += 6;
   if (tem('h1')) { S.possui.galinha = 5; S.gratis.galinha = 5; }
@@ -597,12 +653,12 @@ function logica() { // relógio real: segue em segundo plano
   acum += dt; pop += dt;
   // moedinhas subindo dos bichos e construções: mostra a produção acontecendo
   if (pop > 2.4 && porSegSemBuff() > 0) { pop = 0; const ids = E.PRODUTORES.filter(p => S.possui[p.id] > 0); if (ids.length) { const p = ids[Math.floor(Math.random() * ids.length)]; let x, y; const bs = bichos.filter(b => b.id === p.id); if (bs.length) { const b = bs[Math.floor(Math.random() * bs.length)]; x = b.x; y = b.y; } else { const pos = p.id === 'pomar' ? POMAR[0] : p.id === 'colmeia' ? COLMEIAS[0] : (SEDE[p.id] || [[6, 6]])[0]; [x, y] = pos; } flutua(x, y, '+' + fmt(prodDe(p.id) * Math.min(S.possui[p.id], 1e9)), '#ffe9a6', 34, true); } }
-  if (acum > 0.5) { acum = 0; checaEncomenda(); checaMarcos(); atualizaTopo(); desenhaBuffs(); desenhaLista(); contadores(); checarFitas(); }
+  if (acum > 0.5) { acum = 0; checaEncomenda(); checaMarcos(); checaDesafio(); checaFase(); botoesExtras(); atualizaTopo(); desenhaBuffs(); desenhaLista(); contadores(); checarFitas(); }
 }
 let tAnt = performance.now();
 function quadro(t) {
   const dt = Math.min(0.1, (t - tAnt) / 1000); tAnt = t; tempo += dt;
-  mexeBichos(dt);
+  mexeBichos(dt); passoChuva(dt);
   for (const f of flut) f.t += dt / 1.2; flut = flut.filter(f => f.t < 1);
   for (const m of voo) { const a = m.t; m.t += dt / 0.75; if (a < 1 && m.t >= 1) pulsaMoedas(); } voo = voo.filter(m => m.t < 1);
   if (joaninha) { joaninha.t += dt; if (joaninha.t > joaninha.dur) joaninha = null; }
@@ -610,7 +666,7 @@ function quadro(t) {
   for (const p of pulos) p.t += dt * 1.8; pulos = pulos.filter(p => p.t < 1);
   for (const p of poofs) p.t += dt * 1.6; poofs = poofs.filter(p => p.t < 1);
   for (const f of faiscas) { f.t += dt * 2.2; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; } faiscas = faiscas.filter(f => f.t < 1);
-  for (const n of nuvens) { n.x += dt * 0.25; n.y += dt * 0.12; if (n.x > N + 8) { n.x = -10; n.y = Math.random() * N - 4; } }
+  for (const n of nuvens) { n.x += dt * 0.25; n.y += dt * 0.12; if (n.x > 36) { n.x = -14; n.y = Math.random() * 30 - 6; } }
   proxPassaro -= dt; if (proxPassaro < 0) { proxPassaro = 14 + Math.random() * 20; const y0 = H * (0.15 + Math.random() * 0.4); for (let k = 0; k < 3; k++) passaros.push({ x: -30 - k * 26, y: y0 + (k % 2) * 14, fase: k }); }
   for (const p of passaros) p.x += dt * 90; passaros = passaros.filter(p => p.x < W + 40);
   for (const m of moedasCai) m.y += m.vy * dt; moedasCai = moedasCai.filter(m => m.y < H + 30);
@@ -706,12 +762,13 @@ function htmlAlbum() {
     ['Bichos e construções', E.PRODUTORES.map(p => [p.id, p.nome, S.albumP.includes(p.id) || S.possui[p.id] > 0])],
     ['Colheitas', E.SEMENTES.map(x => [x.id, x.nome, S.albumS.includes(x.id)])],
     ['Joaninhas', JOANINHAS_ALBUM.map(([id, n]) => ['joaninha', n, S.tiposJoaninha.includes(id), id === 'ouro'])],
+    ['Receitas da vó', RECEITAS.map(r => [r.s, r.nome, S.albumR.includes(r.id)])],
   ];
-  const itens = grupos.flatMap(g => g[1]); const tot = itens.length + FITAS.length + A.GALHOS.length;
-  const tem_ = itens.filter(x => x[2]).length + S.fitas.length + S.arvore.length; const pct = Math.floor(tem_ / tot * 100);
+  const itens = grupos.flatMap(g => g[1]); const tot = itens.length + FITAS.length + A.GALHOS.length + DESAFIOS.length;
+  const tem_ = itens.filter(x => x[2]).length + S.fitas.length + S.arvore.length + S.desafiosFeitos.length; const pct = Math.floor(tem_ / tot * 100);
   return `<h3 style="margin-top:14px">Álbum do Sítio <span class="alb-pct">${pct}%</span></h3><span class="prog grande-b"><i style="width:${pct}%"></i></span>`
     + grupos.map(([t, l]) => `<p class="dica alb-t">${t} (${l.filter(x => x[2]).length}/${l.length})</p><div class="album">` + l.map(([ic, n, ok, ouro]) => `<span class="alb ${ok ? 'ok' : ''} ${ouro ? 'ouro' : ''}" title="${ok ? n : '???'}"><img src="img/${ic}.png" alt="${ok ? n : 'ainda não'}"></span>`).join('') + '</div>').join('')
-    + `<p class="dica">Fitas ${S.fitas.length}/${FITAS.length} · Galhos da Árvore ${S.arvore.length}/${A.GALHOS.length}</p>`;
+    + `<p class="dica">Fitas ${S.fitas.length}/${FITAS.length} · Galhos da Árvore ${S.arvore.length}/${A.GALHOS.length} · Desafios ${S.desafiosFeitos.length}/${DESAFIOS.length}</p>`;
 }
 
 // tipo de sítio ao renascer (Realm Grinder): cada safra com uma estratégia
@@ -719,9 +776,128 @@ function perguntaTipo() {
   $('listaTipos').innerHTML = Object.entries(TIPOS).map(([id, t]) => `<button class="item pode" data-tipo="${id}"><img class="tipo-ic" src="img/${t.ic}.png" alt=""><span><span class="nome">${t.nome}${S.tipo === id ? ' <small class="tag">atual</small>' : ''}</span><span class="sub">${t.desc}</span></span></button>`).join('');
   $('dlgTipo').showModal();
 }
-$('listaTipos').addEventListener('click', ev => { const b = ev.target.closest('[data-tipo]'); if (!b) return; S.tipo = b.dataset.tipo; salvar(); $('dlgTipo').close(); avisoLongo(`${TIPOS[S.tipo].nome}! ${TIPOS[S.tipo].desc}`); });
+$('listaTipos').addEventListener('click', ev => { const b = ev.target.closest('[data-tipo]'); if (!b) return; S.tipo = b.dataset.tipo; salvar(); $('dlgTipo').close(); avisoLongo(`${TIPOS[S.tipo].nome}! ${TIPOS[S.tipo].desc}`); setTimeout(perguntaDesafio, 300); });
 $('dlgTipo').addEventListener('cancel', ev => ev.preventDefault());
 
-if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo };
+
+// ---------- lições 6 a 10: cozinha, feira, chuva de frutas, desafios, fases da casa e herança ----------
+// Cozinha: colheitas vão para a despensa e viram receitas com efeito.
+const RECEITAS = [
+  { id: 'salada', nome: 'Salada de rabanete', s: 'rabanete', q: 12, desc: 'Todos os canteiros ficam prontos na hora.' },
+  { id: 'pamonha2', nome: 'Pamonha da vó', s: 'milho', q: 10, desc: 'Produção x3 por 5 minutos.' },
+  { id: 'doce', nome: 'Doce de abóbora', s: 'abobora', q: 8, desc: 'Toque x20 por 2 minutos.' },
+  { id: 'oleo', nome: 'Óleo de girassol', s: 'girassol', q: 6, desc: 'Vende na hora: 1 hora de produção.' },
+  { id: 'licor', nome: 'Licor de jabuticaba', s: 'jabuticaba', q: 4, desc: 'Chama uma joaninha dourada.' },
+];
+function guardaNaDespensa(id) { S.despensa[id] = (S.despensa[id] || 0) + 1; const r = RECEITAS.find(x => x.s === id); if (r && S.despensa[id] === r.q) aviso(`Dá para fazer ${r.nome} na Cozinha!`); }
+const receitaPronta = () => RECEITAS.some(r => (S.despensa[r.s] || 0) >= r.q);
+function abreCozinha() {
+  $('listaCozinha').innerHTML = RECEITAS.map(r => { const tem_ = S.despensa[r.s] || 0, ok = tem_ >= r.q, sem = E.SEMENTES.find(x => x.id === r.s);
+    return `<button class="item ${ok ? 'pode' : ''}" data-rec="${r.id}" ${ok ? '' : 'disabled'}><img class="tipo-ic" src="img/${r.s}.png" alt=""><span><span class="nome">${r.nome}</span><span class="sub">${r.desc}</span><span class="marco"><span class="prog"><i style="width:${Math.min(100, tem_ / r.q * 100)}%"></i></span><small>${Math.min(tem_, r.q)}/${r.q} ${sem ? sem.nome.toLowerCase() : r.s}</small></span></span></button>`; }).join('');
+  $('dlgCozinha').showModal();
+}
+function cozinhar(id) {
+  const r = RECEITAS.find(x => x.id === id); if (!r || (S.despensa[r.s] || 0) < r.q) return false;
+  S.despensa[r.s] -= r.q; S.receitas = (S.receitas || 0) + 1; if (!S.albumR.includes(r.id)) S.albumR.push(r.id); som('fita');
+  if (r.id === 'salada') { let n = 0; S.canteiros.forEach((k, i) => { if (k && !estadoCanteiro(i).pronto) { k.em = Date.now() - 1e10; n++; } }); aviso(`${r.nome}: ${n} canteiro${n === 1 ? '' : 's'} pronto${n === 1 ? '' : 's'}!`); }
+  if (r.id === 'pamonha2') { addBuff({ id: 'rec-pamonha', nome: 'Pamonha da vó: produção x3', mult: 3, fim: Date.now() + 300000 }); aviso(r.nome + '! Produção x3'); }
+  if (r.id === 'doce') { addBuff({ id: 'rec-doce', nome: 'Doce de abóbora: toque x20', toque: 20, fim: Date.now() + 120000 }); aviso(r.nome + '! Toque x20'); }
+  if (r.id === 'oleo') { const v = porSegSemBuff() * 3600 + 100; ganhar(v); aviso(`${r.nome} vendido: +${fmt(v)}`); }
+  if (r.id === 'licor') { soltaJoaninha(); joaninha.ouro = true; aviso(r.nome + '! Olha a joaninha dourada!'); }
+  salvar(); return true;
+}
+$('listaCozinha').addEventListener('click', ev => { const b = ev.target.closest('[data-rec]'); if (b && cozinhar(b.dataset.rec)) { $('dlgCozinha').close(); } });
+$('btCozinha').onclick = abreCozinha;
+
+// Caminhão da feira: sai vazio, volta com a venda. Conta o tempo real, mesmo com o jogo fechado.
+const VIAGENS = [{ min: 10, fr: 0.5, nome: 'Feira da vila' }, { min: 60, fr: 0.6, nome: 'Feira da cidade' }, { min: 240, fr: 0.75, nome: 'Ceasa da capital' }];
+function abreFeira() {
+  const k = S.caminhao;
+  if (k && Date.now() >= k.volta) return recebeFeira();
+  $('listaFeira').innerHTML = k ? `<p class="dica">O caminhão está na ${VIAGENS[k.v].nome}. Volta em <b>${fmtTempo((k.volta - Date.now()) / 1000)}</b> com cerca de <b>${fmt(k.valor)}</b>.</p>`
+    : VIAGENS.map((v, i) => `<button class="item pode" data-via="${i}"><img class="tipo-ic" src="img/caminhao.png" alt=""><span><span class="nome">${v.nome}</span><span class="sub">Volta em ${fmtTempo(v.min * 60)} com ${fmt(porSegSemBuff() * v.min * 60 * v.fr + 50)}. Às vezes traz uma cesta extra.</span></span></button>`).join('');
+  $('dlgFeira').showModal();
+}
+function mandaFeira(i) { const v = VIAGENS[i]; S.caminhao = { v: i, volta: Date.now() + v.min * 60000, valor: porSegSemBuff() * v.min * 60 * v.fr + 50 }; salvar(); som('compra'); aviso(`Caminhão saiu para a ${v.nome}!`); }
+function recebeFeira() {
+  const k = S.caminhao; if (!k || Date.now() < k.volta) return;
+  const cesta = Math.random() < 0.25, v = k.valor * (cesta ? 2 : 1); ganhar(v); S.caminhao = null; S.viagens = (S.viagens || 0) + 1; som('fita');
+  avisoLongo(`O caminhão voltou da feira: +${fmt(v)}${cesta ? ' (veio cesta extra: valor em dobro!)' : ''}`); salvar();
+}
+$('listaFeira').addEventListener('click', ev => { const b = ev.target.closest('[data-via]'); if (b) { mandaFeira(+b.dataset.via); $('dlgFeira').close(); } });
+$('btFeira').onclick = abreFeira;
+// botões da Cozinha e da Feira: mostram quando há algo pronto
+function botoesExtras() {
+  const k = S.caminhao, volta = k && Date.now() >= k.volta;
+  $('btFeira').classList.toggle('alerta', !k || volta); $('txtFeira').textContent = !k ? 'Feira' : volta ? 'Voltou!' : fmtT((k.volta - Date.now()) / 1000);
+  $('btCozinha').classList.toggle('alerta', receitaPronta());
+}
+// caminhão estacionado no fim da estrada (some quando está na feira)
+function desenhaCaminhao(itens, s) {
+  const k = S.caminhao, volta = k && Date.now() >= k.volta; if (k && !volta) return;
+  const x = 15.9, y = 4.7; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); c.fillStyle = 'rgba(20,40,10,.22)'; c.beginPath(); c.ellipse(px, py, 22 * s, 10 * s, 0, 0, 7); c.fill(); DES.spr(c, 'caminhao', px, py, s);
+    alvos.push({ x0: px - 34 * s, x1: px + 34 * s, y0: py - 56 * s, y1: py + 10 * s, tipo: 'caminhao' });
+    if (volta) { const b = Math.sin(tempo * 5) * 3 * s; c.font = `800 ${22 * s}px "Baloo 2", Nunito`; c.textAlign = 'center'; c.lineWidth = 4 * s; c.strokeStyle = '#3b2412'; c.fillStyle = '#ffe14d'; c.strokeText('$', px, py - 62 * s + b); c.fillText('$', px, py - 62 * s + b); } } });
+}
+function fmtTempo(seg) { seg = Math.max(0, Math.round(seg)); const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s2 = seg % 60; return h ? `${h} h${m ? ' ' + m + ' min' : ''}` : m ? `${m} min${s2 && m < 10 ? ' ' + s2 + ' s' : ''}` : `${s2} s`; }
+
+// Chuva de frutas: de tempos em tempos, 15 s de frutas caindo para pegar.
+let chuva = null; const FRUTAS = ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba'];
+function comecaChuva() { chuva = { fim: tempo + 15, prox: 0, frutas: [], pegas: 0, ganho: 0 }; S.chuvaProx = Date.now() + (8 + Math.random() * 6) * 60000; avisoLongo('Chuva de frutas! Pegue o máximo que puder em 15 segundos!'); som('fita'); }
+function passoChuva(dt) {
+  if (!chuva) { if (Date.now() > (S.chuvaProx || 0) && S.totalVida > 500 && !document.hidden && !document.querySelector('dialog[open]')) comecaChuva(); return; }
+  if (tempo < chuva.fim && tempo > chuva.prox) { chuva.prox = tempo + 0.32; chuva.frutas.push({ x: 30 + Math.random() * (W - 60), y: -30, vy: 90 + Math.random() * 70, r: Math.random() * 6.28, n: FRUTAS[Math.floor(Math.random() * Math.min(FRUTAS.length, 1 + nivel() / 3))], ouro: Math.random() < 0.05 }); }
+  for (const f of chuva.frutas) { f.y += f.vy * dt; f.r += dt * 2; }
+  chuva.frutas = chuva.frutas.filter(f => f.y < H + 40);
+  if (tempo > chuva.fim && !chuva.frutas.length) { if (chuva.pegas) avisoLongo(`Fim da chuva: ${chuva.pegas} fruta${chuva.pegas === 1 ? '' : 's'}, +${fmt(chuva.ganho)}`); S.chuvas = (S.chuvas || 0) + 1; chuva = null; }
+}
+function desenhaChuva() {
+  if (!chuva) return;
+  const rest = Math.max(0, Math.ceil(chuva.fim - tempo));
+  if (rest > 0) { c.save(); c.font = '800 18px "Baloo 2", Nunito'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#3b2412'; c.fillStyle = '#ffe14d'; const t = `Chuva de frutas: ${rest} s · ${chuva.pegas} pegas`; c.strokeText(t, W / 2, 128); c.fillText(t, W / 2, 128); c.restore(); }
+  for (const f of chuva.frutas) { c.save(); c.translate(f.x, f.y); c.rotate(Math.sin(f.r) * 0.3); if (f.ouro) c.filter = 'sepia(1) saturate(4) brightness(1.2)'; DES.spr(c, f.n, 0, 18, 0.9); c.restore(); alvos.push({ x0: f.x - 26, x1: f.x + 26, y0: f.y - 30, y1: f.y + 24, tipo: 'fruta', f }); }
+}
+function pegaFruta(f, px, py) { if (!chuva) return; chuva.frutas = chuva.frutas.filter(x => x !== f); const v = (porSegSemBuff() * 4 + valorToque() * 3 + 5) * (f.ouro ? 10 : 1); ganhar(v); chuva.pegas++; chuva.ganho += v; faisca(px, py); som('colhe'); }
+
+// Desafios de safra: uma safra com regra difícil; cumprir a meta dá bônus para sempre.
+const DESAFIOS = [
+  { id: 'bolso', nome: 'Mãos no bolso', regra: 'Tocar não rende moedas.', meta: 1e6 },
+  { id: 'pena', nome: 'Sem pena', regra: 'Pintinhos e galinhas não podem ser comprados.', meta: 1e7 },
+  { id: 'quintal', nome: 'Quintal', regra: 'No máximo 8 canteiros.', meta: 1e8 },
+  { id: 'inflacao', nome: 'Inflação', regra: 'Bichos e canteiros custam o dobro.', meta: 1e9 },
+];
+const BONUS_DESAFIO = 0.25;
+function desafio(id) { return S.desafio === id; }
+function multDesafios() { return 1 + (S.desafiosFeitos || []).length * 0.25; } // 0.25 = BONUS_DESAFIO (função para poder ser usada antes desta linha)
+function checaDesafio() {
+  if (!S.desafio) return; const d = DESAFIOS.find(x => x.id === S.desafio);
+  if (d && S.totalSafra >= d.meta) { S.desafiosFeitos.push(d.id); S.desafio = null; som('fita'); avisoLongo(`Desafio "${d.nome}" vencido! +${BONUS_DESAFIO * 100}% de produção para sempre. A regra acabou.`); salvar(); }
+}
+function perguntaDesafio() {
+  const livres = DESAFIOS.filter(d => !S.desafiosFeitos.includes(d.id)); if (!S.renascimentos || !livres.length) return;
+  $('listaDesafios').innerHTML = livres.map(d => `<button class="item pode" data-des="${d.id}"><span><span class="nome">${d.nome}</span><span class="sub">${d.regra} Meta: juntar ${fmt(d.meta)} nesta safra.</span></span></button>`).join('') + `<button class="item" data-des=""><span><span class="nome">Safra normal</span><span class="sub">Sem regra extra.</span></span></button>`;
+  $('dlgDesafio').showModal();
+}
+$('listaDesafios').addEventListener('click', ev => { const b = ev.target.closest('[data-des]'); if (!b) return; S.desafio = b.dataset.des || null; $('dlgDesafio').close(); salvar(); if (S.desafio) { const d = DESAFIOS.find(x => x.id === S.desafio); avisoLongo(`Desafio "${d.nome}": ${d.regra} Junte ${fmt(d.meta)}.`); } });
+
+// Fases da casa: a sede cresce com o nível da fazenda.
+function faseCasa() { return nivel() >= 25 ? 'casarao' : nivel() >= 12 ? 'casa2' : 'casa'; }
+let faseVista = null;
+function checaFase() { const f = faseCasa(); if (faseVista && f !== faseVista) { avisoLongo(f === 'casa2' ? 'A casa cresceu: ganhou varanda e segundo andar!' : 'Sua casa virou um casarão de fazendeiro rico!'); som('fita'); } faseVista = f; }
+
+// Herança: segunda camada de renascimento. Passa o sítio para os netos e ganha medalhas da família.
+const MIN_HERANCA = 1000;
+const ganhoHeranca = () => S.sementes >= MIN_HERANCA ? Math.floor(Math.cbrt(S.sementes / 125)) : 0;
+function multMedalhas() { return 1 + (S.medalhas || 0); }
+function passaHeranca() {
+  const g = ganhoHeranca(); if (g < 1) return;
+  confirma('Passar o sítio para os netos?', `Zera a safra, as sementes crioulas e a Árvore do Sítio. Você ganha ${g} medalha${g === 1 ? '' : 's'} da família: produção x${1 + S.medalhas + g} e sementes crioulas rendem x${1 + S.medalhas + g} a cada renascimento, para sempre.`, () => {
+    S.medalhas += g; S.herancas = (S.herancas || 0) + 1; S.baseHeranca = S.totalVida; S.sementes = 0; S.sementesLivres = 0; S.arvore = []; $('dlgMenu').close(); recomecarSafra(); avisoLongo(`Os netos assumiram o sítio! ${S.medalhas} medalha${S.medalhas === 1 ? '' : 's'} da família.`); });
+}
+$('btHeranca').onclick = passaHeranca;
+function textoHeranca() { const g = ganhoHeranca();
+  return (S.medalhas ? `Você tem <b>${S.medalhas} medalha${S.medalhas === 1 ? '' : 's'} da família</b> (produção x${multMedalhas()}). ` : '') + (g ? `Passar o sítio agora dá <b>${g} medalha${g === 1 ? '' : 's'}</b>.` : `Libera com ${MIN_HERANCA} sementes crioulas (você tem ${S.sementes}). Zera sementes e Árvore, mas cada medalha multiplica tudo.`); }
+
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
 
 }

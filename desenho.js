@@ -78,7 +78,7 @@
     cerca: { s: 1, ay: 34 }, vaca: { s: 0.95, ay: 51 }, galinha: { s: 0.72, ay: 39 }, porco: { s: 0.62, ay: 57 }, pintinho: { s: 0.55, ay: 26 },
     rabanete: { s: 0.85, ay: 40 }, milho: { s: 0.8, ay: 60 }, abobora: { s: 0.85, ay: 41 }, girassol: { s: 0.8, ay: 56 }, jabuticaba: { s: 0.9, ay: 54 }, broto: { s: 0.75, ay: 38 },
     joaninha: { s: 1.2, ay: 16 }, moeda: { s: 0.7, ay: 16 }, i_luva: { s: 1, ay: 16 },
-    mangueira: { s: 1.05, ay: 'a' }, araucaria: { s: 1.05, ay: 'a' }, ipe: { s: 1, ay: 'a' }, moita: { s: 0.8, ay: 'a' }, mata_escura: { s: 1.05, ay: 'a' }, torre: { s: 1.3, ay: 92 },
+    mangueira: { s: 1.05, ay: 'a' }, araucaria: { s: 1.05, ay: 'a' }, ipe: { s: 1, ay: 'a' }, moita: { s: 0.8, ay: 'a' }, mata_escura: { s: 1.05, ay: 'a' }, torre: { s: 1.3, ay: 92 }, caminhao: { s: 0.75, ay: 'a' }, casa2: { s: 1.3, ay: 'a' }, casarao: { s: 1.45, ay: 'a' },
   };
   const IMG = {};
   let faltam = 0;
