@@ -17,7 +17,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
-[hidden]{display:none!important}.heroi-op{display:flex;gap:10px;margin:6px 0 12px}.heroi-op button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:4px solid #6b4423;border-radius:14px;background:#fffaf0;box-shadow:0 4px 0 #6b4423;font:800 17px "Baloo 2",sans-serif;color:#3b2412}.heroi-op img{width:112px;height:112px}.heroi-op button.at{background:#eef7e2;border-color:#4c9a2a;box-shadow:0 0 0 3px #9be26a,0 4px 0 #2f7d18}
+[hidden]{display:none!important}.alm-pagina.mapa{padding:0;overflow:hidden;position:relative;flex:1;min-height:0}
+.alm-vp{position:absolute;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,#f6ead0,#e9d6a8);cursor:grab}
+.alm-mundo{position:absolute;left:0;top:0;transform-origin:0 0}.alm-mundo svg{position:absolute;inset:0;pointer-events:none}
+.alm-mundo .alm-lig{stroke:#c9b48a;stroke-width:4;stroke-linecap:round}.alm-mundo .alm-lig.perto{stroke:color-mix(in srgb,var(--cr) 55%,#c9b48a);stroke-dasharray:8 7}.alm-mundo .alm-lig.ok{stroke:var(--cr);stroke-width:6}
+.alm-mundo .alm-tronco{stroke:#a98b5c;stroke-width:16;stroke-linecap:round;opacity:.55}.alm-mundo .alm-tronco.ok{stroke:var(--cr);opacity:.8}
+.alm-mundo .alm-anel{fill:rgba(111,174,58,.10);stroke:#6fae3a;stroke-width:3;stroke-dasharray:10 8}
+.alm-placa{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;max-width:260px;padding:8px 14px;border-radius:14px;background:#fffaf0;border:4px solid var(--cr,#6fae3a);box-shadow:0 5px 0 rgba(0,0,0,.2);text-align:center;pointer-events:none}
+.alm-placa b{font:800 20px "Baloo 2",sans-serif;color:#3b2412;white-space:nowrap}.alm-placa small{font:700 13px Nunito,sans-serif;color:#6b4423}.alm-placa em{font:800 12px Nunito,sans-serif;font-style:normal;color:#b23a1e}.alm-placa.centro{--cr:#6fae3a}
+.almanaque .no.lib{border-color:#d4a017;box-shadow:0 0 0 4px #ffe14d,0 4px 0 #8a6a10}.almanaque .no.lib::before{content:"NOVO";position:absolute;top:-16px;left:50%;transform:translateX(-50%);padding:0 5px;border-radius:6px;background:#d4a017;color:#fff;font:800 10px Nunito,sans-serif}
+.alm-zoom{position:absolute;right:8px;top:8px;display:flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:rgba(255,250,240,.92);border:3px solid #6b4423}.alm-zoom button{min-width:44px;min-height:44px;border:3px solid #6b4423;border-radius:10px;background:#fff;font:800 16px "Baloo 2",sans-serif;color:#3b2412}.alm-zoom span{min-width:42px;text-align:center;font:800 12px Nunito,sans-serif;color:#6b4423}
+.alm-dica{position:absolute;left:8px;right:8px;bottom:8px;margin:0;padding:6px 10px;border-radius:10px;background:rgba(59,36,18,.78);color:#fff;font:700 12px Nunito,sans-serif;text-align:center;pointer-events:none}
+.heroi-op{display:flex;gap:10px;margin:6px 0 12px}.heroi-op button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:4px solid #6b4423;border-radius:14px;background:#fffaf0;box-shadow:0 4px 0 #6b4423;font:800 17px "Baloo 2",sans-serif;color:#3b2412}.heroi-op img{width:112px;height:112px}.heroi-op button.at{background:#eef7e2;border-color:#4c9a2a;box-shadow:0 0 0 3px #9be26a,0 4px 0 #2f7d18}
 .heroi-nome{display:flex;flex-direction:column;gap:4px;margin:0 2px 12px;font:700 13px Nunito,sans-serif;color:#6b4423}.heroi-nome input{min-height:46px;padding:0 12px;border:3px solid #6b4423;border-radius:10px;font:700 16px Nunito,sans-serif;background:#fff}#btHeroiOk{display:block;width:100%}
 .lago-cena{position:relative;height:190px;margin:6px 0 10px;border-radius:16px;border:4px solid #6b4423;background:radial-gradient(ellipse at 50% 40%,#6fc3e8,#2f7fb8 70%,#235f8c);overflow:hidden}
 .lago-cena .onda{position:absolute;left:50%;top:52%;width:60px;height:18px;margin:-9px 0 0 -30px;border:2px solid rgba(255,255,255,.55);border-radius:50%;animation:onda 2.4s infinite ease-out}.lago-cena .o2{animation-delay:1.2s}
@@ -588,9 +599,9 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=69"></script>
-<script src="arvore.js?v=69"></script>
-<script src="desenho.js?v=69"></script>
-<script src="jogo.js?v=69"></script>
+<script src="economia.js?v=72"></script>
+<script src="arvore.js?v=72"></script>
+<script src="desenho.js?v=72"></script>
+<script src="jogo.js?v=72"></script>
 </body>
 </html>

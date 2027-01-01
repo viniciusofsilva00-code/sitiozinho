@@ -888,48 +888,80 @@ function layoutRamo(r) { if (layoutsRamo[r]) return layoutsRamo[r];
   resto.forEach((c, x) => c.forEach((id, m) => { pos[id] = { x, y: y0 + m }; })); if (resto.length) y0 += Math.max(...resto.map(c => c.length)) + 0.6;
   return (layoutsRamo[r] = { gs, pos, pai, linhas: y0, cols: Math.max(1, ...blocos.map(b => b.cols)), blocos }); }
 const podeNoRamo = r => A.GALHOS.some(g => g.ramo === r && estadoGalho(g) === 'pode');
-function abreArvore(r) { modoRenascer = r; almSel = null; almPag = 'sum'; desenhaArvore(); if (!$('dlgArvore').open) $('dlgArvore').showModal(); }
+function abreArvore(r) { modoRenascer = r; almSel = null; almPag = 'centro'; vpPronto = false; desenhaArvore(); if (!$('dlgArvore').open) $('dlgArvore').showModal(); }
+// ---------- Almanaque: uma árvore só, para arrastar e dar zoom. Centro = plantio e produção; cada direção = um setor ----------
+const ANG_CAM = { n: -90, ne: -45, e: 0, se: 45, s: 90, sw: 135, w: 180, nw: -135 };
+let mapaL = null, vpX = 0, vpY = 0, vpZ = 0.7, vpPronto = false;
+function layoutMapa() { if (mapaL) return mapaL;
+  const CAM = {}; A.CAMINHOS.forEach(c => c.ramos.forEach(r => { CAM[r] = c; }));
+  const P = {}, CW = 80, RH = 92;
+  const centro = A.GALHOS.filter(g => CAM[g.ramo] && CAM[g.ramo].id === 'centro'), ids = new Set(centro.map(g => g.id)), prof = {};
+  const d = id => prof[id] !== undefined ? prof[id] : (prof[id] = Math.max(0, ...A.porId[id].req.filter(x => ids.has(x)).map(x => d(x) + 1)));
+  // cada cadeia do centro ganha um ângulo; o anel é a profundidade (assim as ligações saem do meio para fora)
+  const raizC = centro.filter(g => d(g.id) <= 1), ang = {};
+  centro.forEach(g => d(g.id));
+  const cadeiaDe = id => { let x = id; for (;;) { const r = A.porId[x].req.find(q => ids.has(q) && d(q) >= 1); if (!r) return x; x = r; } };
+  const chefes = [...new Set(centro.filter(g => d(g.id) >= 1).map(g => cadeiaDe(g.id)))];
+  chefes.forEach((c, i) => { ang[c] = -Math.PI / 2 + (i + 0.5) / chefes.length * 2 * Math.PI; });
+  const porAnel = {};
+  for (const g of centro) { const dd = d(g.id); if (dd === 0) { P[g.id] = [0, 0]; continue; } (porAnel[dd] = porAnel[dd] || []).push(g); }
+  let Rc = 0;
+  for (const dd of Object.keys(porAnel).map(Number).sort((a, b) => a - b)) { const r = 30 + dd * 74, gs = porAnel[dd].sort((a, b) => ang[cadeiaDe(a.id)] - ang[cadeiaDe(b.id)]);
+    const minSep = 74 / r; let ult = -1e9; gs.forEach(g => { let a = ang[cadeiaDe(g.id)]; if (a - ult < minSep) a = ult + minSep; ult = a; P[g.id] = [Math.cos(a) * r, Math.sin(a) * r]; }); Rc = r; }
+  const R0 = Math.max(Rc + 190, 600), placas = [];
+  for (const c of A.CAMINHOS) { if (c.id === 'centro') continue; const th = ANG_CAM[c.id] * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th), vx = -uy, vy = ux; let row = 0;
+    for (const rid of c.ramos) { if (!A.GALHOS.some(g => g.ramo === rid)) continue; const L = layoutRamo(rid), mid = (L.cols - 1) / 2;
+      for (const g of L.gs) { const q = L.pos[g.id], al = R0 + (row + q.y) * RH, pe = (q.x - mid) * CW; P[g.id] = [ux * al + vx * pe, uy * al + vy * pe]; }
+      row += L.linhas + 0.9; }
+    placas.push({ c, x: ux * (R0 - 115), y: uy * (R0 - 115) }); }
+  const xs = [...Object.values(P).map(p => p[0]), ...placas.map(p => p.x)], ys = [...Object.values(P).map(p => p[1]), ...placas.map(p => p.y)], M = 160;
+  const ox = -Math.min(...xs) + M, oy = -Math.min(...ys) + M;
+  return (mapaL = { P, placas, ox, oy, Rc, W: Math.max(...xs) + ox + M, H: Math.max(...ys) + oy + M }); }
+function aplicaVp(anima) { const m = $('almMundo'); if (!m) return; m.style.transition = anima ? 'transform .45s ease' : 'none'; m.style.transform = `translate(${vpX}px,${vpY}px) scale(${vpZ})`; const t = $('almZoomTxt'); if (t) t.textContent = Math.round(vpZ * 100) + '%'; }
+function centraEm(wx, wy, anima) { const L = layoutMapa(), vp = $('almVp'); if (!vp) return; vpX = vp.clientWidth / 2 - (wx + L.ox) * vpZ; vpY = vp.clientHeight / 2 - (wy + L.oy) * vpZ; aplicaVp(anima); }
+function zoomEm(f, cx, cy) { const vp = $('almVp'); if (!vp) return; const z = Math.max(0.12, Math.min(1.6, vpZ * f)); if (cx == null) { cx = vp.clientWidth / 2; cy = vp.clientHeight / 2; } vpX = cx - (cx - vpX) * z / vpZ; vpY = cy - (cy - vpY) * z / vpZ; vpZ = z; aplicaVp(false); }
+function verTudoArv() { const L = layoutMapa(), vp = $('almVp'); vpZ = Math.max(0.12, Math.min(vp.clientWidth / L.W, vp.clientHeight / L.H)); vpX = (vp.clientWidth - L.W * vpZ) / 2; vpY = (vp.clientHeight - L.H * vpZ) / 2; aplicaVp(true); }
+function desenhaMapa() {
+  const L = layoutMapa(), pg = $('almPagina'), o = (p, k) => p[k] + (k ? L.oy : L.ox);
+  let svg = `<circle cx="${L.ox}" cy="${L.oy}" r="${L.Rc + 52}" class="alm-anel"/>`;
+  const camDe = {}; A.CAMINHOS.forEach(c => c.ramos.forEach(r => { camDe[r] = c.id; }));
+  // galho grosso do anel do centro até a placa de cada setor, e da placa até a primeira melhoria de cada ramo
+  for (const pl of L.placas) { const th = ANG_CAM[pl.c.id] * Math.PI / 180, r0 = L.Rc + 52, x0 = Math.cos(th) * r0, y0 = Math.sin(th) * r0, aberto = pl.c.ramos.some(r => A.GALHOS.some(g => g.ramo === r && tem(g.id)));
+    svg += `<line x1="${x0 + L.ox}" y1="${y0 + L.oy}" x2="${pl.x + L.ox}" y2="${pl.y + L.oy}" class="alm-tronco${aberto ? ' ok' : ''}" style="--cr:${corCam(pl.c)}"/>`;
+    for (const g of A.GALHOS) if (pl.c.ramos.includes(g.ramo) && !g.req.some(r => camDe[A.porId[r].ramo] === pl.c.id) && L.P[g.id]) { const b = L.P[g.id]; svg += `<line x1="${pl.x + L.ox}" y1="${pl.y + L.oy}" x2="${o(b, 0)}" y2="${o(b, 1)}" class="alm-lig${tem(g.id) ? ' ok' : ''}" style="--cr:${corCam(pl.c)}"/>`; } }
+  for (const g of A.GALHOS) { const b = L.P[g.id]; if (!b) continue; for (const r of g.req) { const a = L.P[r]; if (!a || camDe[A.porId[r].ramo] !== camDe[g.ramo]) continue; const ok = tem(g.id), perto = tem(r);
+    svg += `<line x1="${o(a, 0)}" y1="${o(a, 1)}" x2="${o(b, 0)}" y2="${o(b, 1)}" class="alm-lig${ok ? ' ok' : perto ? ' perto' : ''}" style="--cr:${COR_RAMO[g.ramo]}"/>`; } }
+  const nos = A.GALHOS.map(g => { const p = L.P[g.id]; if (!p) return ''; const st = estadoGalho(g), ic = icGalho(g);
+    return `<button type="button" class="no ${st}${g.lib ? ' lib' : ''}${almSel === g.id ? ' sel' : ''}" data-g="${g.id}" style="left:${o(p, 0)}px;top:${o(p, 1)}px;--cr:${COR_RAMO[g.ramo]}" aria-label="${st === 'oculto' ? 'Saber escondido' : g.nome}">${st === 'oculto' ? '<span class="cova">?</span>' : ic.c ? `<canvas data-ic="${ic.c}" ${st === 'trancado' ? 'data-sil="1"' : ''}></canvas>` : `<img class="pxi" src="img/${ic.i}.png" alt="">`}${st === 'comprado' ? '<i class="ok">✓</i>' : st !== 'oculto' ? `<small>${fmt(g.custo)}</small>` : ''}</button>`; }).join('');
+  const placas = L.placas.map(({ c, x, y }) => { const libs = A.GALHOS.filter(g => g.lib && c.ramos.includes(g.ramo)), vazio = !A.GALHOS.some(g => c.ramos.includes(g.ramo));
+    return `<div class="alm-placa" style="left:${x + L.ox}px;top:${y + L.oy}px;--cr:${corCam(c)}"><b>${c.seta} ${c.nome}</b><small>${vazio ? 'em breve' : c.desc}</small>${libs.length ? `<em>Libera: ${libs.map(g => g.nome).join(', ')}</em>` : ''}</div>`; }).join('')
+    + `<div class="alm-placa centro" style="left:${L.ox}px;top:${L.oy - L.Rc - 92}px"><b>● Plantio e produção</b><small>O meio da árvore: melhorias de produção para toda safra.</small></div>`;
+  pg.classList.add('mapa');
+  pg.innerHTML = `<div class="alm-vp" id="almVp"><div class="alm-mundo" id="almMundo" style="width:${L.W}px;height:${L.H}px"><svg width="${L.W}" height="${L.H}" aria-hidden="true">${svg}</svg>${placas}${nos}</div>
+    <div class="alm-zoom"><button type="button" data-z="menos" aria-label="Afastar">−</button><span id="almZoomTxt"></span><button type="button" data-z="mais" aria-label="Aproximar">+</button><button type="button" data-z="tudo">Ver tudo</button><button type="button" data-z="meio">Meio</button></div>
+    <p class="alm-dica">${modoRenascer ? 'Safra virada! Arraste para explorar a árvore e toque num saber.' : 'Saberes só podem ser aprendidos na virada de safra.'} Pinça ou +/− para zoom.</p></div>`;
+  pg.querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic, !!k.dataset.sil));
+  if (!vpPronto) { vpPronto = true; vpZ = 0.7; requestAnimationFrame(() => centraEm(0, 0, false)); } else aplicaVp(false);
+}
+// arrastar, pinça e roda do mouse (o clique depois de arrastar não conta como toque no saber)
+{ const pg = $('almPagina'), ptr = new Map(); let arr = null, pin = null, moveu = false;
+  pg.addEventListener('pointerdown', e => { if (!e.target.closest('.alm-vp') || e.target.closest('.alm-zoom')) return; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptr.size === 1) { arr = { x: e.clientX, y: e.clientY, vx: vpX, vy: vpY }; moveu = false; pin = null; }
+    else if (ptr.size === 2) { const [a, b] = [...ptr.values()], r = $('almVp').getBoundingClientRect(); pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: vpZ, cx: (a[0] + b[0]) / 2 - r.left, cy: (a[1] + b[1]) / 2 - r.top }; arr = null; moveu = true; } });
+  pg.addEventListener('pointermove', e => { if (!ptr.has(e.pointerId)) return; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pin && ptr.size >= 2) { const [a, b] = [...ptr.values()], f = Math.hypot(a[0] - b[0], a[1] - b[1]) / pin.d; zoomEm(pin.z * f / vpZ, pin.cx, pin.cy); }
+    else if (arr) { const dx = e.clientX - arr.x, dy = e.clientY - arr.y; if (Math.abs(dx) + Math.abs(dy) > 7) moveu = true; if (moveu) { vpX = arr.vx + dx; vpY = arr.vy + dy; aplicaVp(false); } } });
+  const solta = e => { ptr.delete(e.pointerId); if (ptr.size < 2) pin = null; if (!ptr.size) arr = null; };
+  pg.addEventListener('pointerup', solta); pg.addEventListener('pointercancel', solta);
+  pg.addEventListener('click', e => { if (moveu && e.target.closest('.alm-vp')) { e.stopPropagation(); e.preventDefault(); moveu = false; } }, true);
+  pg.addEventListener('wheel', e => { if (!e.target.closest('.alm-vp')) return; e.preventDefault(); const r = $('almVp').getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  pg.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (!z) return; e.stopPropagation(); som('toque');
+    if (z.dataset.z === 'mais') zoomEm(1.25); else if (z.dataset.z === 'menos') zoomEm(1 / 1.25); else if (z.dataset.z === 'tudo') verTudoArv(); else { vpZ = 0.7; centraEm(0, 0, true); } }); }
 function desenhaArvore() {
   const feitos = A.GALHOS.filter(g => tem(g.id)).length;
   $('sementesLivres').textContent = fmt(S.sementesLivres); $('almTotal').textContent = `${feitos}/${A.GALHOS.length} saberes`;
-  const cam = A.CAMINHOS.find(c => c.id === almPag.slice(2)) || A.CAMINHOS.find(c => c.ramos.includes(almPag));
-  $('almFitas').innerHTML = `<button type="button" data-pag="sum" class="${almPag === 'sum' ? 'ativa' : ''}"><img class="pxi" src="img/i_arvore.png" alt=""><span>Mapa</span></button>` + A.CAMINHOS.map(c => `<button type="button" data-pag="c:${c.id}" class="${cam === c ? 'ativa' : ''}${c.ramos.some(podeNoRamo) ? ' tem' : ''}" style="--cr:${corCam(c)}"><img class="pxi" src="img/${c.ic}.png" alt=""><span>${c.seta ? c.seta + ' ' : ''}${c.curto}</span></button>`).join('');
-  const pg = $('almPagina');
-  if (almPag === 'sum') {
-    pg.style.setProperty('--cr', '#6b4423');
-    const T = 340, C = T / 2, R1 = 56, R2 = 124, ANG = { n: -90, ne: -45, e: 0, se: 45, s: 90, sw: 135, w: 180, nw: -135 };
-    const prog = c => { const gs = A.GALHOS.filter(g => c.ramos.includes(g.ramo)); return [gs.filter(g => tem(g.id)).length, gs.length]; };
-    let svg = `<circle cx="${C}" cy="${C}" r="${R2 - 18}" class="alm-anel"/>`, bts = '';
-    for (const c of A.CAMINHOS.filter(c => c.id !== 'centro')) { const a = ANG[c.id] * Math.PI / 180, [n, t] = prog(c), x1 = C + Math.cos(a) * R1, y1 = C + Math.sin(a) * R1, x2 = C + Math.cos(a) * (R2 - 26), y2 = C + Math.sin(a) * (R2 - 26);
-      svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="alm-raio${n ? ' ok' : ''}" style="stroke:${corCam(c)}"/>`;
-      for (let k = 1; k <= 3; k++) { const rr = R1 + (R2 - 26 - R1) * k / 4; svg += `<circle cx="${C + Math.cos(a) * rr}" cy="${C + Math.sin(a) * rr}" r="4" class="alm-pt${n >= k ? ' ok' : ''}" style="--cr:${corCam(c)}"/>`; }
-      const bx = C + Math.cos(a) * R2, by = C + Math.sin(a) * R2, vazio = !t;
-      bts += `<button type="button" class="alm-ponta${c.ramos.some(podeNoRamo) ? ' tem' : ''}${vazio ? ' embreve' : ''}" data-pag="c:${c.id}" style="left:${bx}px;top:${by}px;--cr:${corCam(c)}"><span class="alm-ponta-ic"><img class="pxi" src="img/${c.ic}.png" alt=""></span><b>${c.seta} ${c.curto}</b><small>${vazio ? 'em breve' : `${n}/${t}`}</small></button>`; }
-    const c0 = A.CAMINHOS[0], [n0, t0] = prog(c0);
-    bts += `<button type="button" class="alm-centro${c0.ramos.some(podeNoRamo) ? ' tem' : ''}" data-pag="c:centro" style="left:${C}px;top:${C}px"><img class="pxi" src="img/i_arvore.png" alt=""><b>Plantio e produção</b><small>${n0}/${t0}</small></button>`;
-    pg.innerHTML = `<p class="alm-intro">${modoRenascer ? 'Safra virada! Comece pelo centro e escolha para que lado crescer: cada caminho libera coisas novas.' : 'Saberes só podem ser aprendidos na virada de safra.'}</p><div class="alm-mapa" style="width:${T}px;height:${T}px"><svg width="${T}" height="${T}" aria-hidden="true">${svg}</svg>${bts}</div>`
-      + `<p class="alm-legenda">Cada lado é um caminho. Mecânicas novas (cruzamento, frutas mutantes, cozinha, chuva de frutas, encomendas, funcionários especiais) só se liberam aprendendo o saber delas.</p>`;
-  } else if (almPag.startsWith('c:')) {
-    const c = A.CAMINHOS.find(x => x.id === almPag.slice(2)); pg.style.setProperty('--cr', corCam(c));
-    const libs = A.GALHOS.filter(g => g.lib && c.ramos.includes(g.ramo));
-    pg.innerHTML = `<div class="alm-cabramo"><img class="pxi" src="img/${c.ic}.png" alt=""><div><b>${c.seta ? c.seta + ' ' : ''}${c.nome}</b><small>${c.desc}</small></div></div>`
-      + (libs.length ? `<p class="alm-libera">Libera: ${libs.map(g => `<b class="${tem(g.id) ? 'sim' : ''}">${tem(g.id) ? '✓ ' : ''}${g.nome}</b>`).join(' · ')}</p>` : '')
-      + `<div class="alm-sumario">` + c.ramos.map(rid => A.RAMOS.find(r => r.id === rid)).filter(Boolean).map(r => { const gs = A.GALHOS.filter(g => g.ramo === r.id), n = gs.filter(g => tem(g.id)).length;
-        return gs.length ? `<button type="button" class="alm-medalha${podeNoRamo(r.id) ? ' tem' : ''}" data-pag="${r.id}" style="--cr:${COR_RAMO[r.id]}"><img class="pxi" src="img/${r.ic}.png" alt=""><b>${r.nome}</b><small>${r.desc}</small><i class="alm-barra"><s style="width:${n / gs.length * 100}%"></s></i><small>${n}/${gs.length}</small></button>` : ''; }).join('')
-      + (c.ramos.every(rid => !A.GALHOS.some(g => g.ramo === rid)) ? '<p class="dica">Este caminho chega em breve.</p>' : '') + '</div>';
-  } else {
-    const R = A.RAMOS.find(x => x.id === almPag), L = layoutRamo(almPag), CW = 78, RH = 92, W = L.cols * CW, H = L.linhas * RH + 20;
-    const xy = id => [CW / 2 + L.pos[id].x * CW, 46 + L.pos[id].y * RH];
-    let svg = '';
-    for (const g of L.gs) { const p = L.pai[g.id]; if (!p) continue; const [x1, y1] = xy(p), [x2, y2] = xy(g.id), ok = tem(g.id), meio = y1 + 40;
-      svg += `<path d="M${x1} ${y1 + 30} L${x1} ${meio} L${x2} ${meio} L${x2} ${y2 - 30}" class="alm-lig${ok ? ' ok' : tem(p) ? ' perto' : ''}"/>`; }
-    const nos = L.gs.map(g => { const [x, y] = xy(g.id), st = estadoGalho(g), ic = icGalho(g), fora = g.req.filter(x => A.porId[x].ramo !== g.ramo), rotulo = !L.pai[g.id] ? `<em class="alm-cad">${g.nome.replace(ROMANOS_RE, '')}</em>` : '';
-      return `${rotulo ? `<span class="alm-cadw" style="left:${x}px;top:${y - 54}px">${rotulo}</span>` : ''}<button type="button" class="no ${st}${almSel === g.id ? ' sel' : ''}" data-g="${g.id}" style="left:${x}px;top:${y}px" aria-label="${st === 'oculto' ? 'Saber escondido' : g.nome}">${st === 'oculto' ? '<span class="cova">?</span>' : ic.c ? `<canvas data-ic="${ic.c}" ${st === 'trancado' ? 'data-sil="1"' : ''}></canvas>` : `<img class="pxi" src="img/${ic.i}.png" alt="">`}${fora.length && st !== 'oculto' ? `<i class="elo" title="Precisa de outro ramo">🔗</i>` : ''}${st === 'comprado' ? '<i class="ok">✓</i>' : st !== 'oculto' ? `<small>${fmt(g.custo)}</small>` : ''}</button>`; }).join('');
-    const gsR = L.gs, n = gsR.filter(g => tem(g.id)).length;
-    pg.style.setProperty('--cr', COR_RAMO[almPag]);
-    pg.innerHTML = `<div class="alm-cabramo"><img class="pxi" src="img/${R.ic}.png" alt=""><div><b>${R.nome}</b><small>${R.desc} · ${n}/${gsR.length}</small></div></div><div class="alm-canteiro" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}" aria-hidden="true">${svg}</svg>${nos}</div>`;
-    pg.querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic, !!k.dataset.sil));
-  }
+  $('almFitas').innerHTML = A.CAMINHOS.map(c => `<button type="button" data-cam="${c.id}" class="${almPag === c.id ? 'ativa' : ''}${c.ramos.some(podeNoRamo) ? ' tem' : ''}" style="--cr:${corCam(c)}"><img class="pxi" src="img/${c.ic}.png" alt=""><span>${c.seta ? c.seta + ' ' : '● '}${c.curto}</span></button>`).join('');
+  desenhaMapa();
   painelGalho();
   $('btRecomecar').textContent = modoRenascer ? 'Começar a nova safra' : 'Fechar';
 }
@@ -946,7 +978,9 @@ function aprenderGalho(id) { const g = A.porId[id]; if (!modoRenascer || estadoG
   S.sementesLivres -= g.custo; S.arvore = [...S.arvore, g.id]; som('fita'); vibra([12, 30, 12]); salvar(); desenhaArvore();
   const no = $('almPagina').querySelector(`[data-g="${id}"]`); if (no) { no.classList.add('brotou'); const r = no.getBoundingClientRect(); for (let k = 0; k < 6; k++) faisca(r.left + r.width / 2, r.top + r.height / 2); }
   aviso(`${g.nome} aprendido!`); return true; }
-$('almFitas').addEventListener('click', ev => { const b = ev.target.closest('[data-pag]'); if (!b) return; almPag = b.dataset.pag; almSel = null; som('toque'); desenhaArvore(); $('almPagina').scrollTop = 0; b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+$('almFitas').addEventListener('click', ev => { const b = ev.target.closest('[data-cam]'); if (!b) return; const id = b.dataset.cam; almPag = id; som('toque'); const L = layoutMapa();
+  if (id === 'centro') { vpZ = 0.7; centraEm(0, 0, true); } else { const pl = L.placas.find(p => p.c.id === id); vpZ = 0.6; const th = ANG_CAM[id] * Math.PI / 180; centraEm(pl.x + Math.cos(th) * 260, pl.y + Math.sin(th) * 260, true); }
+  $('almFitas').querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('ativa', x === b)); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
 $('almPagina').addEventListener('click', ev => { const m = ev.target.closest('.alm-medalha, .alm-ponta, .alm-centro'); if (m) { almPag = m.dataset.pag; almSel = null; som('toque'); desenhaArvore(); $('almPagina').scrollTop = 0; const f = $('almFitas').querySelector(`[data-pag="${almPag}"]`); if (f) f.scrollIntoView({ inline: 'center', block: 'nearest' }); return; }
   const b = ev.target.closest('[data-g]'); if (!b) return; almSel = b.dataset.g; som('toque'); desenhaArvore(); });
 $('almPainel').addEventListener('click', ev => { if (ev.target.closest('[data-fecha-painel]')) { almSel = null; desenhaArvore(); return; } if (ev.target.closest('#btGalho')) aprenderGalho(almSel); });

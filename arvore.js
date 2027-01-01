@@ -70,7 +70,7 @@
   const A0 = id => G.some(g => g.id === id);
   // ---------- árvore gigante: cadeias por bicho, por planta, mestres de obras e cooperativas que ligam ramos ----------
   // fx: efeitos genéricos lidos pelo jogo (k = chave, m = multiplicador)
-  const ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const BICHOS = [['pintinho', 'Pintinhos', 'raiz', 1], ['galinha', 'Galinhas', 'raiz', 2], ['porco', 'Porcos', 'tronco', 6], ['vaca', 'Vacas', 'tronco', 15],
     ['pomar', 'Pés de fruta', 'forquilha', 40], ['colmeia', 'Colmeias', 'forquilha', 100], ['estufa', 'Estufas', 'copa', 300], ['moinho', 'Moinhos', 'copa', 800],
     ['trator', 'Tratores', 'ninho', 2500], ['cooperativa', 'Cooperativas', 'ninho', 7000]];
@@ -110,6 +110,10 @@
    ['esp_mestre', 'Mestre de obras', 30000, ['esp_administrador'], 'Libera o Mestre de obras: evolui sozinho as construções quando custa menos de 10% do saldo.'],
    ['esp_gerente', 'Gerente geral', 150000, ['esp_mestre'], 'Libera o Gerente geral: os automáticos gastam até metade do saldo e trabalham 2× mais rápido.']]
     .forEach(([id, nome, custo, req, ef]) => G.push({ id, nome, custo, req, ef, ramo: 'esp' }));
+  // centro (plantio e produção): muitas melhorias baratas e crescentes, para as primeiras viradas escalarem a produção
+  for (let t = 0; t < 12; t++) G.push({ id: `ta${t + 1}`, nome: `Terra adubada ${ROMANO[t] || t + 1}`, custo: Math.round(2 * Math.pow(3, t)), req: [t ? `ta${t}` : 'raiz'], ef: 'Produção x1,25.', fx: [{ k: 'prod', m: 1.25 }], ramo: 'base' });
+  for (let t = 0; t < 10; t++) G.push({ id: `cf${t + 1}`, nome: `Colheita farta ${ROMANO[t] || t + 1}`, custo: Math.round(3 * Math.pow(3, t)), req: [t ? `cf${t}` : 't1'], ef: 'Colheitas rendem x1,3.', fx: [{ k: 'colheita', m: 1.3 }], ramo: 't' });
+  for (let t = 0; t < 8; t++) G.push({ id: `pj${t + 1}`, nome: `Preço justo ${ROMANO[t] || t + 1}`, custo: Math.round(4 * Math.pow(3, t)), req: [t ? `pj${t}` : 'tronco'], ef: 'Tudo o que vai para a venda vale x1,2.', fx: [{ k: 'venda', m: 1.2 }], ramo: 'base' });
   // mecânicas novas: só se liberam com saberes (na virada de safra); cada run escolhe o que abrir primeiro
   [['lib_cruza', 'Cruzamento de plantas', 3, 'lavoura', 'Libera a Estufa de cruzamento e as mutações entre canteiros vizinhos.'],
    ['lib_enxertia', 'Enxertia', 3, 'pomar', 'Libera as frutas mutantes na Estufa de cruzamento.'],
