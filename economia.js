@@ -70,7 +70,17 @@
     { id: 'abobora', nome: 'Abóbora', tempo: 900, custoSeg: 6, minimo: 150, recompSeg: 60, minRecomp: 700, nivel: 4, desc: 'Vale a espera de um cafezinho.' },
     { id: 'girassol', nome: 'Girassol', tempo: 3600, custoSeg: 12, minimo: 1500, recompSeg: 180, minRecomp: 5000, nivel: 6, efeito: 'sol', desc: 'Na colheita: produção x2 por 10 min.' },
     { id: 'jabuticaba', nome: 'Muda de jabuticaba', tempo: 4 * 3600, custoSeg: 30, minimo: 1.5e4, recompSeg: 600, minRecomp: 6e4, nivel: 8, desc: 'Plante antes de dormir.' },
+    // mutantes: só aparecem cruzando (plante entre duas plantas diferentes); depois de descobertas, viram semente
+    { id: 'milhanete', nome: 'Milhanete', pais: ['rabanete', 'milho'], tempo: 60, custoSeg: 1, minimo: 12, recompSeg: 12, minRecomp: 80, desc: 'Rabanete com espiga. Rápido e forte.' },
+    { id: 'rabuticaba', nome: 'Rabuticaba', pais: ['rabanete', 'jabuticaba'], tempo: 600, custoSeg: 12, minimo: 600, recompSeg: 180, minRecomp: 3000, desc: 'Rabanete que dá em cacho.' },
+    { id: 'abomilho', nome: 'Abomilho', pais: ['milho', 'abobora'], tempo: 420, custoSeg: 8, minimo: 180, recompSeg: 110, minRecomp: 900, desc: 'Abóbora coroada de espigas.' },
+    { id: 'abosol', nome: 'Abóbora-sol', pais: ['abobora', 'girassol'], tempo: 1500, custoSeg: 30, minimo: 1400, recompSeg: 420, minRecomp: 7000, desc: 'Girassol com miolo de abóbora.' },
+    { id: 'jabusol', nome: 'Jabusol', pais: ['girassol', 'jabuticaba'], tempo: 7200, custoSeg: 150, minimo: 1.8e4, recompSeg: 2000, minRecomp: 9e4, desc: 'Jabuticaba com pétalas de sol.' },
+    { id: 'milhocristal', nome: 'Milho de cristal', pais: ['milhanete', 'abomilho'], tempo: 300, custoSeg: 20, minimo: 1000, recompSeg: 240, minRecomp: 5000, efeito: 'pamonha', desc: 'Raro. Espigas de cristal: toque x3 por 60 s.' },
+    { id: 'frutaestrela', nome: 'Fruta-estrela', pais: ['abosol', 'jabusol'], tempo: 3600, custoSeg: 300, minimo: 4e4, recompSeg: 4000, minRecomp: 2e5, efeito: 'sol', desc: 'Raríssima. Produção x2 por 10 min.' },
+    { id: 'arcoiris', nome: 'Planta arco-íris', pais: ['milhocristal', 'frutaestrela'], tempo: 1800, custoSeg: 900, minimo: 2e5, recompSeg: 12000, minRecomp: 1e6, desc: 'Lendária. Só os melhores sítios têm.' },
   ];
+  SEMENTES.forEach(s => { if (s.pais) { s.mutante = true; s.nivel = 1; } });
   const REGA_SEG = 1; // cada toque num canteiro crescendo adianta 1 s
 
   // Joaninha da sorte (análogo do cookie dourado)

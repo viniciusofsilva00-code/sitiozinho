@@ -67,8 +67,42 @@
     { id: 'k5', nome: 'Arco-íris', custo: 900, req: ['k4'], ef: 'Fruta dourada 3x mais comum.' },
     { id: 'k6', nome: 'Estação das águas', custo: 5000, req: ['k5'], ef: 'Produção x2.' },
   ];
+  const A0 = id => G.some(g => g.id === id);
+  // ---------- árvore gigante: cadeias por bicho, por planta, mestres de obras e cooperativas que ligam ramos ----------
+  // fx: efeitos genéricos lidos pelo jogo (k = chave, m = multiplicador)
+  const ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const BICHOS = [['pintinho', 'Pintinhos', 'raiz', 1], ['galinha', 'Galinhas', 'raiz', 2], ['porco', 'Porcos', 'tronco', 6], ['vaca', 'Vacas', 'tronco', 15],
+    ['pomar', 'Pés de fruta', 'forquilha', 40], ['colmeia', 'Colmeias', 'forquilha', 100], ['estufa', 'Estufas', 'copa', 300], ['moinho', 'Moinhos', 'copa', 800],
+    ['trator', 'Tratores', 'ninho', 2500], ['cooperativa', 'Cooperativas', 'ninho', 7000]];
+  const MULT_CADEIA = [1.5, 2, 2, 3, 3, 5];
+  BICHOS.forEach(([id, nome, base, c0], bi) => MULT_CADEIA.forEach((m, t) => {
+    const req = [t ? `b_${id}${t}` : base];
+    if (t === 3 && bi > 0) req.push(`b_${BICHOS[bi - 1][0]}2`); // cruza com o bicho anterior
+    G.push({ id: `b_${id}${t + 1}`, nome: `${nome} ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(6, t)), req, ef: `${nome} produzem x${String(m).replace('.', ',')}.`, fx: [{ k: 'p:' + id, m }], ramo: 'criacao' });
+  }));
+  const PLANTAS = [['rabanete', 'Rabanete', 'raiz', 2], ['milho', 'Milho', 't1', 5], ['abobora', 'Abóbora', 't2', 20], ['girassol', 'Girassol', 't3', 80], ['jabuticaba', 'Jabuticaba', 't4', 300]];
+  PLANTAS.forEach(([id, nome, base, c0], pi) => [2, 2, 3, 5].forEach((m, t) => {
+    const req = [t ? `pl_${id}${t}` : (A0(base) ? base : 'raiz')];
+    if (t === 2 && pi > 0) req.push(`pl_${PLANTAS[pi - 1][0]}2`);
+    G.push({ id: `pl_${id}${t + 1}`, nome: `${nome} graúdo ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(7, t)), req, ef: `Colheita de ${nome.toLowerCase()} rende x${m}.`, fx: [{ k: 'planta:' + id, m }], ramo: 'lavoura' });
+  }));
+  const OBRAS = [['galinheiro', 'galinheiro', 'b_galinha1', 4], ['chiqueiro', 'chiqueiro', 'b_porco1', 12], ['curral', 'curral', 'b_vaca1', 30], ['pomar', 'pomar', 'b_pomar1', 80],
+    ['apiario', 'apiário', 'b_colmeia1', 200], ['estufas', 'estufas', 'b_estufa1', 600], ['moinhos', 'moinhos', 'b_moinho1', 1500], ['celeiro', 'celeiro', 'b_trator1', 5000]];
+  OBRAS.forEach(([z, nome, base, c0]) => [0.8, 0.7, 0.5].forEach((m, t) => {
+    G.push({ id: `ob_${z}${t + 1}`, nome: `Mestre de obras: ${nome} ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(10, t)), req: [t ? `ob_${z}${t}` : base], ef: `Evoluir o ${nome} custa ${Math.round((1 - m) * 100)}% menos.`, fx: [{ k: 'evol:' + z, m }], ramo: 'obras' });
+  }));
+  // cooperativas: cada uma junta dois ramos e multiplica tudo
+  const COOP = [['b_galinha2', 'pl_rabanete2'], ['b_porco2', 'pl_milho2'], ['b_vaca3', 'ob_galinheiro2'], ['b_pomar3', 'pl_abobora3'], ['b_colmeia3', 'ob_curral2'],
+    ['b_estufa4', 'pl_girassol3'], ['b_moinho4', 'ob_estufas2'], ['b_trator4', 'pl_jabuticaba3'], ['b_cooperativa5', 'ob_moinhos3'], ['b_cooperativa6', 'ob_celeiro3']];
+  COOP.forEach((req, i) => G.push({ id: `coop${i + 1}`, nome: `Cooperativa regional ${ROMANO[i] || i + 1}`, custo: Math.round(50 * Math.pow(8, i)), req: i ? [...req, `coop${i}`] : req, ef: `Produção de tudo x${i < 5 ? 2 : 3}.`, fx: [{ k: 'prod', m: i < 5 ? 2 : 3 }], ramo: 'coop' }));
+  // toque, colheita, sementes e descontos
+  [['to', 'Calo na mão', 'toque', 'Toque', [2, 2, 3, 3, 5, 10], 'm1', 5], ['co', 'Cesto largo', 'colheita', 'Colheitas', [1.5, 2, 2, 3, 5, 10], 't1', 5],
+   ['se', 'Sementeira', 'sem', 'Sementes crioulas na virada', [1.1, 1.15, 1.2, 1.25, 1.5], 'ninho', 3000], ['de', 'Barganha', 'bicho', 'Bichos e construções', [0.95, 0.9, 0.9, 0.85, 0.8], 'f1', 10]]
+    .forEach(([pre, nome, k, txt, ms, base, c0]) => ms.forEach((m, t) => {
+      G.push({ id: `${pre}${t + 1}`, nome: `${nome} ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(9, t)), req: [t ? `${pre}${t}` : base], ef: m < 1 ? `${txt} custam ${Math.round((1 - m) * 100)}% menos.` : `${txt} rendem x${String(m).replace('.', ',')}.`, fx: [{ k, m }], ramo: k === 'toque' ? 'm' : k === 'colheita' ? 't' : k === 'sem' ? 'base' : 'f' });
+    }));
   const ramo = id => /^(raiz|tronco|forquilha|copa|ninho|flor)$/.test(id) ? 'base' : /^c\d/.test(id) ? 'fama' : id[0];
-  G.forEach(g => { g.ramo = ramo(g.id); });
+  G.forEach(g => { g.ramo = g.ramo || ramo(g.id); });
   const RAMOS = [
     { id: 'base', nome: 'Terra boa', desc: 'Produção de tudo.', ic: 'i_arvore' },
     { id: 'm', nome: 'Mãos', desc: 'Toques valem mais.', ic: 'i_luva' },
@@ -79,6 +113,10 @@
     { id: 'f', nome: 'Feira e cozinha', desc: 'Caminhão e receitas.', ic: 'caminhao' },
     { id: 'k', nome: 'Clima', desc: 'Chuva de frutas e noite.', ic: 'girassol' },
     { id: 'fama', nome: 'Fama', desc: 'Fitas, marcos e encomendas.', ic: 'i_fita' },
+    { id: 'criacao', nome: 'Criação', desc: 'Cada bicho produz mais.', ic: 'vaca' },
+    { id: 'lavoura', nome: 'Lavoura', desc: 'Cada planta colhe mais.', ic: 'abobora' },
+    { id: 'obras', nome: 'Obras', desc: 'Evoluir fica mais barato.', ic: 'i_evoluir' },
+    { id: 'coop', nome: 'Cooperativas', desc: 'Juntam dois ramos e multiplicam tudo.', ic: 'cooperativa' },
   ];
   const API = { GALHOS: G, RAMOS, porId: Object.fromEntries(G.map(g => [g.id, g])) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ARVORE = API;
