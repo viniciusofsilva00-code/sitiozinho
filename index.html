@@ -17,7 +17,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
-[hidden]{display:none!important}.lago-cena{position:relative;height:190px;margin:6px 0 10px;border-radius:16px;border:4px solid #6b4423;background:radial-gradient(ellipse at 50% 40%,#6fc3e8,#2f7fb8 70%,#235f8c);overflow:hidden}
+[hidden]{display:none!important}.heroi-op{display:flex;gap:10px;margin:6px 0 12px}.heroi-op button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:4px solid #6b4423;border-radius:14px;background:#fffaf0;box-shadow:0 4px 0 #6b4423;font:800 17px "Baloo 2",sans-serif;color:#3b2412}.heroi-op img{width:112px;height:112px}.heroi-op button.at{background:#eef7e2;border-color:#4c9a2a;box-shadow:0 0 0 3px #9be26a,0 4px 0 #2f7d18}
+.heroi-nome{display:flex;flex-direction:column;gap:4px;margin:0 2px 12px;font:700 13px Nunito,sans-serif;color:#6b4423}.heroi-nome input{min-height:46px;padding:0 12px;border:3px solid #6b4423;border-radius:10px;font:700 16px Nunito,sans-serif;background:#fff}#btHeroiOk{display:block;width:100%}
+.lago-cena{position:relative;height:190px;margin:6px 0 10px;border-radius:16px;border:4px solid #6b4423;background:radial-gradient(ellipse at 50% 40%,#6fc3e8,#2f7fb8 70%,#235f8c);overflow:hidden}
 .lago-cena .onda{position:absolute;left:50%;top:52%;width:60px;height:18px;margin:-9px 0 0 -30px;border:2px solid rgba(255,255,255,.55);border-radius:50%;animation:onda 2.4s infinite ease-out}.lago-cena .o2{animation-delay:1.2s}
 @keyframes onda{from{transform:scale(.4);opacity:.9}to{transform:scale(2.6);opacity:0}}
 .boia{position:absolute;left:50%;top:50%;width:22px;height:30px;margin:-15px 0 0 -11px;border-radius:50% 50% 45% 45%;background:linear-gradient(#e33 0 50%,#fff 50%);border:2px solid #3b2412;transition:transform .12s}
@@ -503,7 +505,7 @@ body.obras #avisos{top:calc(120px + var(--topo))}
   <div id="estat" class="dica"></div>
   <h3 style="margin-top:14px">Virada de safra</h3>
   <p class="dica" id="txtPrest"></p>
-  <div class="linha"><button class="grande" id="btPrest">Virar a safra</button></div>
+  <div class="linha"><button class="grande" id="btPrest">Virar a safra</button><button class="grande sec" id="btTrocaHeroi">Trocar protagonista</button></div>
   <h3 style="margin-top:16px">Desafios de safra</h3>
   <div id="txtDesafios"></div>
   <h3 style="margin-top:16px">Herança da família</h3>
@@ -557,6 +559,7 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <div class="convite" id="convite" hidden><img src="img/app-192.png" alt=""><span><b>Jogue como app</b><small>Tela cheia e sem internet</small></span><button id="btConvite">Instalar</button><button class="x" id="btConviteX" aria-label="Agora não">✕</button></div>
 
 <dialog id="dlgPesca"><div class="cab"><h2>Lago de pesca</h2><form method="dialog"><button class="ibtn" aria-label="Fechar">✕</button></form></div><div class="corpo"><div class="lago-cena"><i class="onda o1"></i><i class="onda o2"></i><div class="boia parada" id="boia"><i></i></div><p id="pescaMsg">Escolha a isca e lance a linha.</p></div><div class="iscas" id="iscas"></div><button class="grande" id="btPescar">Lançar a linha</button><p class="dica" id="pescaInfo"></p></div></dialog>
+<dialog id="dlgHeroi" class="dlg-heroi"><div class="cab"><h2>Quem vai cuidar do sítio?</h2></div><div class="corpo"><div class="heroi-op"><button type="button" data-heroi="fazendeira"><img class="pxi" src="img/r_fazendeira.png" alt=""><b>Fazendeira</b></button><button type="button" data-heroi="fazendeiro"><img class="pxi" src="img/r_fazendeiro.png" alt=""><b>Fazendeiro</b></button></div><label class="heroi-nome">Nome (se quiser)<input id="nomeHeroi" maxlength="14" autocomplete="off" placeholder="Ex.: Rosa, Zé"></label><button class="grande" id="btHeroiOk" disabled>Começar</button></div></dialog>
 <dialog id="dlgFunc"><div class="cab"><h2>Funcionários e máquinas</h2><form method="dialog"><button class="ibtn" aria-label="Fechar">✕</button></form></div><div class="corpo" id="listaFunc"></div></dialog>
 <dialog id="dlgPaiol">
  <div class="cab"><h2>Paiol</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
@@ -585,9 +588,9 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=67"></script>
-<script src="arvore.js?v=67"></script>
-<script src="desenho.js?v=67"></script>
-<script src="jogo.js?v=67"></script>
+<script src="economia.js?v=69"></script>
+<script src="arvore.js?v=69"></script>
+<script src="desenho.js?v=69"></script>
+<script src="jogo.js?v=69"></script>
 </body>
 </html>
