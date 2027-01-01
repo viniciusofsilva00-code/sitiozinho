@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Sitiozinho</title>
 <link rel="icon" href="img/i_estrela.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7a4a22">
+<link rel="apple-touch-icon" href="img/app-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sitiozinho">
 <meta name="claude:search" content="Jogo incremental de fazenda em visão isométrica no navegador: toque nos bichos, na casa e nos canteiros para ganhar moedas, compre galinhas, porcos, vacas, pés de fruta, estufas e moinhos que aparecem no terreno e produzem sozinhos, e plante sementes que crescem em tempo real. Grama verde viva, canteiros marrons e loja de madeira. Fazendinha de rede social com a dinâmica de um clicker, com renascimento e árvore de melhorias.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,6 +42,15 @@ h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0;line-height:1.05}
 .ceu i{width:14px;height:14px;border-radius:50%;background:#ffd84a;box-shadow:0 0 6px #ffd84a}
 .ceu.noite i{background:transparent;box-shadow:inset -4px -1px 0 0 #fff3b0}
 .ceu.noite{background:#1c2450dd;color:#e8f0ff}
+.passos{margin:6px 0 10px;padding-left:22px}.passos li{margin:6px 0}
+.ic-comp{width:20px;height:20px;vertical-align:-4px;color:#1a7cff}
+#txtSave{width:100%;font:12px/1.3 ui-monospace,monospace;border:2px solid var(--madeira2);border-radius:8px;padding:8px;background:#fff;color:var(--ink);resize:vertical}
+.convite{position:fixed;left:10px;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));margin:0 auto;max-width:420px;display:flex;align-items:center;gap:10px;background:var(--creme);border:3px solid var(--madeira2);border-radius:14px;padding:8px 8px 8px 10px;box-shadow:0 6px 0 #0004;z-index:5}
+.convite[hidden]{display:none}
+.convite img{width:40px;height:40px;border-radius:9px;image-rendering:pixelated}
+.convite span{flex:1;display:flex;flex-direction:column;line-height:1.15}.convite small{font-size:12px;opacity:.8}
+.convite button{border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:var(--ouro);color:var(--ink);box-shadow:0 3px 0 var(--madeira2)}
+.convite .x{background:transparent;box-shadow:none;padding:8px;font-size:16px}
 .buffs{position:fixed;left:10px;top:calc(64px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .buff{background:#fffd;border:2px solid var(--madeira2);border-radius:99px;padding:2px 10px;font-weight:800;font-size:14px}
 .zoom{position:fixed;right:10px;top:calc(70px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
@@ -233,6 +249,12 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
   <h3 style="margin-top:14px">Fitas da exposição <span id="contFitas"></span></h3>
   <p class="dica">Cada fita dá +2% de produção.</p>
   <div class="fitas" id="fitas"></div><p class="dica" id="fitaNome" aria-live="polite">Toque numa fita para ver o nome.</p>
+  <h3 style="margin-top:16px">Jogar no celular</h3>
+  <p class="dica" id="txtInstalar">Instale o Sitiozinho como app: ícone na tela de início, tela cheia e funciona sem internet.</p>
+  <div class="linha"><button class="grande" id="btInstalar">Instalar no celular</button></div>
+  <h3 style="margin-top:16px">Levar o progresso</h3>
+  <p class="dica">Para passar a fazenda para outro aparelho, ou do Safari para o app no iPhone: copie o código aqui e cole lá.</p>
+  <div class="linha"><button class="grande sec" id="btCopiarSave">Copiar meu progresso</button><button class="grande sec" id="btColarSave">Colar progresso</button></div>
   <h3 style="margin-top:16px">Renascimento</h3>
   <p class="dica" id="txtPrest"></p>
   <div class="linha"><button class="grande" id="btPrest">Renascer</button></div>
@@ -247,12 +269,29 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
  <p id="galhoInfo" class="dica" aria-live="polite"></p><div class="linha"><button class="grande" id="btRecomecar">Recomeçar a safra</button></div></div>
 </dialog>
 
+<dialog id="dlgInstalar"><div class="cab"><h2>Instalar no celular</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div><div class="corpo">
+ <div id="instIos"><p>No iPhone ou iPad:</p><ol class="passos">
+  <li>Toque em <b>Compartilhar</b> <svg class="ic-comp" viewBox="0 0 24 24" aria-label="ícone Compartilhar"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11v9h14v-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg> (no Safari fica na barra de baixo; no Chrome, no topo).</li>
+  <li>Role e toque em <b>Adicionar à Tela de Início</b>.</li>
+  <li>Toque em <b>Adicionar</b>. O Sitiozinho aparece com ícone próprio.</li></ol>
+  <p class="dica">Já jogou aqui no navegador? Antes, use "Copiar meu progresso" no menu e, no app, "Colar progresso".</p></div>
+ <div id="instAndroid"><p>No Android:</p><ol class="passos">
+  <li>Toque no menu <b>⋮</b> do navegador.</li>
+  <li>Escolha <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li>
+  <li>Confirme. O Sitiozinho aparece junto dos seus apps.</li></ol></div>
+ <div class="linha"><button class="grande" data-fecha>Entendi</button></div></div></dialog>
+<dialog id="dlgSave"><div class="cab"><h2 id="saveTitulo">Colar progresso</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div><div class="corpo">
+ <p class="dica" id="saveDica">Cole aqui o código copiado no outro aparelho. A fazenda deste aparelho será substituída.</p>
+ <textarea id="txtSave" rows="5" spellcheck="false" autocomplete="off" aria-label="Código do progresso"></textarea>
+ <p class="dica" id="saveErro" aria-live="polite"></p>
+ <div class="linha"><button class="grande" id="btCarregarSave">Carregar</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
+<div class="convite" id="convite" hidden><img src="img/app-192.png" alt=""><span><b>Jogue como app</b><small>Tela cheia e sem internet</small></span><button id="btConvite">Instalar</button><button class="x" id="btConviteX" aria-label="Agora não">✕</button></div>
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=11"></script>
-<script src="arvore.js?v=11"></script>
-<script src="desenho.js?v=11"></script>
-<script src="jogo.js?v=11"></script>
+<script src="economia.js?v=13"></script>
+<script src="arvore.js?v=13"></script>
+<script src="desenho.js?v=13"></script>
+<script src="jogo.js?v=13"></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+{
+  "name": "Sitiozinho",
+  "short_name": "Sitiozinho",
+  "description": "Jogo de fazendinha: toque, plante, colha, compre bichos e faça a fazenda crescer.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2e6d1b",
+  "theme_color": "#7a4a22",
+  "icons": [
+    { "src": "img/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
