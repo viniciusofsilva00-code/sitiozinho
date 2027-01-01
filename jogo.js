@@ -2,7 +2,9 @@
 {
 const E = window.ECON, A = window.ARVORE, { TW, TH, D, icone } = window.DES;
 const $ = id => document.getElementById(id);
-const CHAVE = 'sitiozinho.v2';
+// ?demo=1: abre um sítio avançado num save separado (não mexe no jogo de quem já joga)
+const DEMO = /[?&]demo=/.test(location.search);
+const CHAVE = DEMO ? 'sitiozinho.demo' : 'sitiozinho.v2';
 const N = 20; // lado do terreno em lotes
 
 // ---------- estado ----------
@@ -88,7 +90,7 @@ const nivelDe = tot => Math.max(1, Math.floor(Math.log(tot / 50 + 1) / Math.log(
 const totalDoNivel = n => (Math.pow(2.2, n - 1) - 1) * 50;
 const nivel = () => nivelDe(S.totalVida);
 const offline = () => ({ fracao: tem('o6') ? 1 : tem('o5') ? 0.9 : tem('o3') ? 0.75 : tem('o1') ? 0.6 : E.OFFLINE.fracao, horas: tem('o4') ? 24 : tem('o2') ? 12 : E.OFFLINE.maxHoras });
-function ganhar(v) { S.saldo += v; S.totalSafra += v; S.totalVida += v; }
+function ganhar(v) { S.saldo += v; S.totalSafra += v; const antes = S.totalVida; S.totalVida += v; if (antes < 1e6 && S.totalVida >= 1e6 && !S.dividaPaga) { S.dividaPaga = true; setTimeout(() => { aviso('Dívida com o banco paga! Agora o sítio é todo seu, e o céu é o limite.'); som('fita'); vibra([20, 40, 20]); }, 0); } }
 
 function barraMarco(id) { const n = S.possui[id], q = E.MARCOS.find(x => x > n); if (!q) return '<span class="marco"><small>Todos os marcos!</small></span>'; const a = [0, ...E.MARCOS].filter(x => x <= n).pop(); const pct = Math.round((n - a) / (q - a) * 100);
   return `<span class="marco"><span class="prog"><i style="width:${pct}%"></i></span><small>${n}/${q} · melhoria x2</small></span>`; }
@@ -212,7 +214,7 @@ setInterval(() => { if (!obras) proximoAviso(); }, 500);
 // A mata em volta é gerada de novo quando a roça abre um talhão novo.
 const TAL = 4, PASSO = 5, ROCA_X = 6, ROCA_Y = 6;
 // primeiro canteiro: no centro do mapa, na frente da casa
-const INICIO_ROCA = [8, 7];
+const INICIO_ROCA = [13, 10]; // meio da fazenda, na frente da casa
 const ORDEM16 = []; for (let y = 0; y < TAL; y++) for (let x = 0; x < TAL; x++) ORDEM16.push([x, y]);
 ORDEM16.sort((a, b) => Math.max(...a) - Math.max(...b) || a[1] - b[1] || a[0] - b[0]);
 function campoAntigo(i) { const t = Math.floor(i / 16), [cx, cy] = ORDEM16[i % 16]; return [ROCA_X + (t % 2) * PASSO + cx + 0.5, ROCA_Y + Math.floor(t / 2) * PASSO + cy + 0.5]; }
@@ -338,7 +340,7 @@ function tamanho() {
   DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
 }
-function centraliza() { const g = Math.min(1, (S.possui.galinha + S.possui.porco + S.qtdCanteiros / 8) / 30); zoom = Math.max(H > W ? 0.66 : 0.55, Math.min(1.2, W / (420 + g * 300))); const [sx, sy] = proj(6.5 + g * 3.5, 6.5 + g * 3.5); camX += W / 2 - sx; camY += H * 0.54 - sy; }
+function centraliza() { const g = Math.min(1, (S.possui.galinha + S.possui.porco + S.qtdCanteiros / 8) / 30); zoom = Math.max(H > W ? 0.66 : 0.55, Math.min(1.2, W / (420 + g * 300))); const [sx, sy] = proj(INICIO_ROCA[0] - 2 * (1 - g) + 0.5, INICIO_ROCA[1] - 2 * (1 - g) + 0.5); camX += W / 2 - sx; camY += H * (H > W ? 0.5 : 0.54) - sy; }
 const proj = (x, y) => [(x - y) * TW / 2 * zoom + camX, (x + y) * TH / 2 * zoom + camY];
 function limitaCam() { const wx = ((W / 2 - camX) / (32 * zoom) + (H / 2 - camY) / (16 * zoom)) / 2, wy = ((H / 2 - camY) / (16 * zoom) - (W / 2 - camX) / (32 * zoom)) / 2; const cl = clareira(), nx = Math.min(cl.x1 - 3, Math.max(cl.x0 + 2, wx)), ny = Math.min(cl.y1 - 2, Math.max(-1, wy)); if (nx !== wx || ny !== wy) { const [px, py] = proj(nx, ny); camX += W / 2 - px; camY += H / 2 - py; } }
 // zoom: afasta até caber a fazenda inteira (calculado pelo tamanho dela) e aproxima até 2,6x
@@ -977,9 +979,23 @@ function quadro(t) {
 }
 
 window.claude?.hot?.snapshot?.(() => (salvar(), S));
+function saveDemo() { const agora = Date.now(), ev = { galinheiro: 6, chiqueiro: 6, curral: 5, pomar: 5, apiario: 4, estufas: 4, moinhos: 3, celeiro: 2 };
+  return Object.assign(estadoNovo(), { v: 2, saldo: 5e10, totalSafra: 8e12, totalVida: 3e15, toques: 6000, colheitas: 900, joaninhas: 40, renascimentos: 3, sementes: 600, sementesLivres: 0, dicaVista: true, introVista: true, dividaPaga: true, salvoEm: agora, terreno: 3,
+    possui: Object.assign(estadoNovo().possui, { pintinho: 70, galinha: 70, porco: 70, vaca: 60, pomar: 60, colmeia: 50, estufa: 50, moinho: 40, trator: 30, cooperativa: 30 }),
+    construido: { casa: true, galinheiro: true, chiqueiro: true, curral: true, pomar: true, apiario: true, estufas: true, moinhos: true, celeiro: true }, evol: ev,
+    melhorias: ['luva', 'chapeu', 'calo', 'botina', 'cesto', 'enxada', 'mutirao', 'regador', 'adubo:rabanete:1', 'adubo:rabanete:2', 'adubo:milho:1'],
+    arvore: ['raiz', 'tronco', 'forquilha', 'copa', 'b_galinha1', 'b_pintinho1', 'b_galinha2', 'm1', 'm2', 't1', 't2', 'f1', 'f2', 's1', 'o1', 'h1', 'pl_rabanete1', 'ob_galinheiro1'],
+    qtdCanteiros: 20, nivelPaiol: 3, paiol: { rabanete: 24, milho: 18, abobora: 12, girassol: 6, jabuticaba: 4 }, sacola: { milho: 10, milhanete: 3 }, mutantes: ['milhanete', 'abomilho'],
+    plantaXp: { rabanete: 900, milho: 400, abobora: 150, girassol: 40, jabuticaba: 12, milhanete: 20 }, albumS: ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba', 'milhanete', 'abomilho'],
+    decos: [...decosPadrao(), { t: 'cruzador', x: 9, y: 17 }], liberados: LIBERA.map(l => l.id), ultSemente: 'milho', presenteDia: new Date().toDateString() }); }
 function iniciar(d) {
+  if (DEMO && !localStorage.getItem(CHAVE) && !(d && d.v === 2)) d = saveDemo();
   carregar(d); tamanho(); centraliza(); montaBichos(); iconeSom(); atualizaTopo();
   if (S.dicaVista) $('dicaIni').hidden = true;
+  // jogo antigo que ainda tem só o primeiro canteiro (no lugar velho, atrás): leva para o meio da fazenda
+  if (S.qtdCanteiros === 1 && S.rocaPos && S.rocaPos[0] && (S.rocaPos[0][0] !== INICIO_ROCA[0] || S.rocaPos[0][1] !== INICIO_ROCA[1])) { const v = S.rocaPos[0]; S.rocaPos[0] = null; const [x, y] = proximaCasa(); if (Math.hypot(x - INICIO_ROCA[0], y - INICIO_ROCA[1]) < Math.hypot(v[0] - INICIO_ROCA[0], v[1] - INICIO_ROCA[1])) S.rocaPos[0] = [x, y]; else S.rocaPos[0] = v; cantVer++; }
+  // a motivação, numa carta curta, só no começo do jogo
+  if (!S.introVista && S.totalVida < 50) { S.introVista = true; setTimeout(() => { $('cartaTxt').textContent = 'O Vô Bento te deixou este sítio… e uma dívida de 1 milhão de moedas no banco da cidade. Plante, crie bicho e faça a fazenda render antes que o banco bata na porteira!'; $('cartaNum').textContent = 'Carta do banco · meta: 1 milhão'; $('dlgCarta').showModal(); }, 900); }
   ult = Date.now(); setInterval(logica, 100); requestAnimationFrame(quadro); setTimeout(presenteDoDia, 2500);
 }
 
