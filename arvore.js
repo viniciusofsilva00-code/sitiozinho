@@ -1,6 +1,5 @@
-// Árvore do Sítio: melhorias permanentes compradas com Sementes Crioulas, só na tela de Renascimento.
-// x,y em % do desenho (0,0 = canto superior esquerdo). req = galhos que precisam estar comprados.
-// PROVISÓRIO: 36 galhos nesta rodada; a versão completa cresce em "anéis" liberados por renascimentos.
+// Almanaque do Sítio: saberes permanentes comprados com sementes crioulas, só na virada de safra.
+// ramo = seção do Almanaque; req = saberes que precisam estar comprados. (x,y antigos ficam por compatibilidade.)
 (function (raiz) {
   const G = [
     // tronco
@@ -9,7 +8,7 @@
     { id: 'forquilha', nome: 'Forquilha', custo: 25, req: ['tronco'], x: 50, y: 62, ef: 'Produção +50%.' },
     { id: 'copa', nome: 'Copa cheia', custo: 250, req: ['forquilha'], x: 50, y: 40, ef: 'Produção x2.' },
     { id: 'ninho', nome: 'Ninho de sabiá', custo: 2500, req: ['copa'], x: 50, y: 22, ef: 'Cada semente crioula vale +3% (em vez de +2%).' },
-    { id: 'flor', nome: 'Ipê florido', custo: 25000, req: ['ninho'], x: 50, y: 7, ef: 'Produção x3. Ao renascer, +10% de sementes.' },
+    { id: 'flor', nome: 'Ipê florido', custo: 25000, req: ['ninho'], x: 50, y: 7, ef: 'Produção x3. Na virada de safra, +10% de sementes.' },
     // mãos (toque) — galho baixo esquerdo
     { id: 'm1', nome: 'Mão de herança', custo: 2, req: ['raiz'], x: 34, y: 86, ef: 'Toque x2, para sempre.' },
     { id: 'm2', nome: 'Amigo dos pintinhos', custo: 6, req: ['m1'], x: 22, y: 82, ef: 'Cada pintinho soma +0,5 ao toque.' },
@@ -46,7 +45,41 @@
     { id: 'c3', nome: 'Marco dourado', custo: 130, req: ['c2'], x: 62, y: 33, ef: 'Melhorias de marco triplicam (em vez de dobrar) a partir do 50º.' },
     { id: 'c4', nome: 'Fama na região', custo: 500, req: ['c3'], x: 60, y: 22, ef: 'Produção +1% por produtor de tipo diferente que tiver 100+.' },
     { id: 'c5', nome: 'Raízes profundas', custo: 1500, req: ['c4', 'h4'], x: 50, y: 30, ef: 'Produção x2 e joaninha aparece 20% mais.' },
+    // saberes novos (rodadas 85+)
+    { id: 'm6', nome: 'Calo de enxada', custo: 1200, req: ['m5'], ef: 'Toque x3.' },
+    { id: 'm7', nome: 'Toque de sorte', custo: 5000, req: ['m6'], ef: 'Cada toque tem 2% de chance de valer 50x.' },
+    { id: 't7', nome: 'Regador grande', custo: 2000, req: ['t6'], ef: 'Regar adianta o dobro.' },
+    { id: 't8', nome: 'Sementes escolhidas', custo: 8000, req: ['t7'], ef: '15% de chance de colheita em dobro.' },
+    { id: 's6', nome: 'Joaninha da fortuna', custo: 1400, req: ['s5'], ef: 'Joaninha dourada aparece 3x mais.' },
+    { id: 'o6', nome: 'Diário do caseiro', custo: 1200, req: ['o5'], ef: 'Fora do jogo rende 100%.' },
+    { id: 'h5', nome: 'Pomar de herança', custo: 600, req: ['h4'], ef: 'Recomeça com 3 pés de fruta grátis.' },
+    { id: 'c6', nome: 'Encomenda graúda', custo: 3000, req: ['c5'], ef: 'Prêmio das encomendas x3.' },
+    { id: 'f1', nome: 'Freguês fiel', custo: 3, req: ['raiz'], ef: 'A feira rende +50%.' },
+    { id: 'f2', nome: 'Estrada cascalhada', custo: 12, req: ['f1'], ef: 'Viagens do caminhão 25% mais rápidas.' },
+    { id: 'f3', nome: 'Tempero da vó', custo: 40, req: ['f2'], ef: 'Receitas pedem 25% menos colheitas.' },
+    { id: 'f4', nome: 'Panela grande', custo: 150, req: ['f3'], ef: 'Efeitos das receitas duram o dobro.' },
+    { id: 'f5', nome: 'Cesta farta', custo: 700, req: ['f4'], ef: 'Cesta extra da feira 2x mais comum.' },
+    { id: 'f6', nome: 'Caminhão baú', custo: 4000, req: ['f5'], ef: 'A feira rende o triplo.' },
+    { id: 'k1', nome: 'Nuvem carregada', custo: 4, req: ['tronco'], ef: 'Chuva de frutas vem 40% mais vezes.' },
+    { id: 'k2', nome: 'Fruta madura', custo: 15, req: ['k1'], ef: 'Frutas da chuva valem o dobro.' },
+    { id: 'k3', nome: 'Noite clara', custo: 50, req: ['k2'], ef: 'Vaga-lumes valem o triplo.' },
+    { id: 'k4', nome: 'Temporal', custo: 200, req: ['k3'], ef: 'Chuva de frutas dura 25 segundos.' },
+    { id: 'k5', nome: 'Arco-íris', custo: 900, req: ['k4'], ef: 'Fruta dourada 3x mais comum.' },
+    { id: 'k6', nome: 'Estação das águas', custo: 5000, req: ['k5'], ef: 'Produção x2.' },
   ];
-  const API = { GALHOS: G, porId: Object.fromEntries(G.map(g => [g.id, g])) };
+  const ramo = id => /^(raiz|tronco|forquilha|copa|ninho|flor)$/.test(id) ? 'base' : /^c\d/.test(id) ? 'fama' : id[0];
+  G.forEach(g => { g.ramo = ramo(g.id); });
+  const RAMOS = [
+    { id: 'base', nome: 'Terra boa', desc: 'Produção de tudo.', ic: 'i_arvore' },
+    { id: 'm', nome: 'Mãos', desc: 'Toques valem mais.', ic: 'i_luva' },
+    { id: 't', nome: 'Roça', desc: 'Canteiros e colheitas.', ic: 'milho' },
+    { id: 's', nome: 'Sorte', desc: 'Joaninhas.', ic: 'joaninha' },
+    { id: 'o', nome: 'Descanso', desc: 'Ganho fora do jogo.', ic: 'casa' },
+    { id: 'h', nome: 'Começo rápido', desc: 'Recomeçar mais forte e preços.', ic: 'galinha' },
+    { id: 'f', nome: 'Feira e cozinha', desc: 'Caminhão e receitas.', ic: 'caminhao' },
+    { id: 'k', nome: 'Clima', desc: 'Chuva de frutas e noite.', ic: 'girassol' },
+    { id: 'fama', nome: 'Fama', desc: 'Fitas, marcos e encomendas.', ic: 'i_fita' },
+  ];
+  const API = { GALHOS: G, RAMOS, porId: Object.fromEntries(G.map(g => [g.id, g])) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ARVORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

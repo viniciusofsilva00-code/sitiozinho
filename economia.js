@@ -50,6 +50,14 @@
     ['botina', 'Botina', 'toque rende +1% da produção por segundo', 1e6, 'toquePct', 0.01, { pintinho: 25 }],
     ['cesto', 'Cesto de vime', 'toque rende +1% da produção por segundo', 1e8, 'toquePct', 0.01, { pintinho: 50 }],
     ['mutirao', 'Mutirão', 'toque rende +2% da produção por segundo', 1e10, 'toquePct', 0.02, { pintinho: 100 }],
+    ['enxada', 'Enxada afiada', 'toque x2', 5e3, 'toqueX', 2, { toques: 300 }],
+    ['regador', 'Regador de lata', 'toque rende +2% da produção por segundo', 1e12, 'toquePct', 0.02, { toques: 1000 }],
+    ['carrinho', 'Carrinho de mão', 'toque rende +3% da produção por segundo', 1e15, 'toquePct', 0.03, { toques: 2500 }],
+    ['sanfona', 'Sanfona do forró', 'toque rende +3% da produção por segundo', 1e18, 'toquePct', 0.03, { toques: 5000 }],
+    ['chapeu2', 'Chapéu de couro', 'toque rende +4% da produção por segundo', 1e22, 'toquePct', 0.04, { toques: 10000 }],
+    ['berrante', 'Berrante', 'toque rende +5% da produção por segundo', 1e26, 'toquePct', 0.05, { toques: 20000 }],
+    ['maos', 'Mãos de fada', 'toque rende +5% da produção por segundo', 1e31, 'toquePct', 0.05, { toques: 40000 }],
+    ['lenda', 'Lenda da roça', 'toque rende +8% da produção por segundo', 1e37, 'toquePct', 0.08, { toques: 80000 }],
   ].map(([id, nome, efeito, custo, tipo, valor, req]) => ({ id, nome, efeito, custo, tipo, valor, req }));
 
   // Canteiros (camada Mini Fazenda): arar mais canteiros custa cada vez mais.
