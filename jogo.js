@@ -275,20 +275,17 @@ const hash = (x, y, k = 0) => { let h = Math.imul(Math.round(x * 7) + 1013, 7385
 // área limpa da fazenda (sede, pasto, pomar) e faixa da roça, que desce conforme cresce
 // clareira da fazenda: cresce quando o jogador amplia o terreno (Loja > Terreno)
 function clareira() { const t = S.terreno || 0, r = caixaRoca(); return { x0: Math.min(-3 - 2 * t, r.x0 - 2.5), x1: Math.max(30 + 2 * t, r.x1 + 2.5), y1: Math.max(24 + 2 * t, r.y1 + 2.5) }; }
-function limpo(x, y, m = 0) {
-  if (y > RIO[0] - m && y < RIO[1] + m) return true;
-  const cl = clareira(); if (x > cl.x0 - m && x < cl.x1 + m && y > RIO[1] - m && y < cl.y1 + m) return true;
-  if (x > 14 && y > 4.3 - m && y < 6.7 + m) return true; // estrada que sai da fazenda para o leste
-  return false;
-}
+// a fazenda é uma ilha de terra bem delimitada: do rio (fundos) até a frente, entre as cercas laterais
+const ilha = () => { const cl = clareira(); return { x0: Math.floor(cl.x0), x1: Math.ceil(cl.x1), y0: Math.floor(RIO[0]) - 1, y1: Math.ceil(cl.y1) }; };
+function limpo(x, y, m = 0) { const I = ilha(); return x > I.x0 - m && x < I.x1 + m && y > I.y0 - m && y < I.y1 + m; }
 function distLimpo(x, y) { for (let d = 0; d < 12; d += 0.5) if (limpo(x, y, d)) return d; return 12; }
-let MATA = [], FLORES = [], mapaDe = '', MUNDO = null;
+let MATA = [], FLORES = [], mapaDe = '', MUNDO = null; const SEM_MATA = true;
 let naPrevia = false;
 const chaveMapa = () => naPrevia ? mapaDe : (() => { const c = clareira(); return c.x0 + ',' + c.x1 + ',' + c.y1; })() + '|' + (S.terreno || 0) + '|' + JSON.stringify(S.zonas || {}) + '|' + (S.decos || []).map(d => d.x + ',' + d.y).join(';');
 function montaMapa() {
   const yF = Math.max(21.6, clareira().y1);
   const cl0 = clareira(); MUNDO = { x0: Math.floor(cl0.x0) - 20, x1: Math.ceil(cl0.x1) + 20, y0: -22, y1: Math.min(Math.ceil(cl0.y1) + 20, 140) };
-  MATA = [];
+  MATA = []; if (SEM_MATA) return;
   for (let gy = MUNDO.y0; gy < MUNDO.y1; gy += 1.45) for (let gx = MUNDO.x0; gx < MUNDO.x1; gx += 1.45) {
     const x = gx + hash(gx, gy, 1) * 0.9, y = gy + hash(gx, gy, 2) * 0.9; if (limpo(x, y, 0.35)) continue;
     const d = distLimpo(x, y), r = hash(gx, gy, 3), anel = d < 2 ? 0 : d < 4.5 ? 1 : 2;
@@ -490,7 +487,7 @@ function desenha() {
   c.setTransform(DPR, 0, 0, DPR, 0, 0); c.imageSmoothingEnabled = false;
   const s = zoom; alvos = []; const spr = DES.spr, cx = DES.caixaSpr;
   if (MUNDO && mapaDe !== chaveMapa()) montaMapa();
-  { const pm = padraoMata(); c.fillStyle = '#1d4a14'; c.fillRect(0, 0, W, H); if (pm) { c.save(); c.translate(camX, camY); c.scale(s, s); c.fillStyle = pm; c.fillRect(-camX / s, -camY / s, W / s, H / s); c.restore(); } }
+  { if (!fundoCeu || fundoCeu.h !== H) { fundoCeu = c.createLinearGradient(0, 0, 0, H); fundoCeu.addColorStop(0, '#4f9a33'); fundoCeu.addColorStop(1, '#438a2b'); fundoCeu.h = H; } c.fillStyle = fundoCeu; c.fillRect(0, 0, W, H); }
   // chão pronto numa imagem só (grama, rio, caminho)
   const ch = chao();
   if (ch) c.drawImage(ch.cv, camX - ch.ox * s, camY - ch.oy * s, ch.cv.width * s, ch.cv.height * s);
@@ -503,6 +500,16 @@ function desenha() {
   const itens = [];
   MATA.forEach(([x, y, k, n, anel], i) => { const [qx, qy] = proj(x, y); if (qx < -90 * s || qx > W + 90 * s || qy < -20 || qy > H + 160 * s) return; itens.push({ d: x + y, f: () => { const [px, py] = [qx, qy]; if (anel >= 0) somb(px, py, 18 * k); spr(c, anel >= 2 ? n + '_e' : n, px, py, s, k * (n === 'ipe' ? 0.8 : 0.95), i % 2 === 1); } }); });
   FLORES.forEach(([x, y, cor], i) => itens.push({ d: x + y - 0.5, f: () => { const [px, py] = proj(x, y); if (i % 4 === 0) { spr(c, 'arbusto', px, py, s); return; } const q = Math.max(1, Math.round(2 * s)); c.fillStyle = cor; c.fillRect(px - q, py - 2 * q, q * 2, q * 2); c.fillRect(px + 3 * q, py - q, q * 2, q * 2); c.fillRect(px - 4 * q, py, q * 2, q * 2); c.fillStyle = '#ffe14d'; c.fillRect(px - q / 2, py - 1.5 * q, q, q); } }));
+  // cerca em volta da fazenda inteira: mesmo lance dos cercados, porteira onde a estrada sai, aberta sobre o rio
+  { const I = ilha(), k4 = [[I.x0, I.y0], [I.x1, I.y0], [I.x1, I.y1], [I.x0, I.y1]], sc = 2 * s;
+    for (let k = 0; k < 4; k++) { const [ax, ay] = k4[k], [bx, by] = k4[(k + 1) % 4], n = Math.round(Math.hypot(bx - ax, by - ay));
+      for (let i = 0; i < n; i++) { let x1 = ax + (bx - ax) * i / n, y1 = ay + (by - ay) * i / n, x2 = ax + (bx - ax) * (i + 1) / n, y2 = ay + (by - ay) * (i + 1) / n; if (x2 + y2 < x1 + y1) [x1, y1, x2, y2] = [x2, y2, x1, y1];
+        const ym = (y1 + y2) / 2; if (ym > RIO[0] && ym < RIO[1] && x1 === x2) continue; // rio passa por baixo
+        const [pa, pb] = proj(x1, y1); if (pa < -80 * s || pa > W + 80 * s || pb < -60 * s || pb > H + 60 * s) continue;
+        const porteira = x1 === x2 && x1 === I.x1 && ym > 5 && ym < 6;
+        itens.push({ d: (x1 + x2) / 2 + ym, f: () => { const [pa, pb] = proj(x1, y1), [qa, qb] = proj(x2, y2), esq = qa < pa, im = lanceCerca(porteira), x = Math.min(pa, qa), y = Math.min(pb, qb);
+          c.save(); if (esq) { c.translate(pa + 2 * sc, 0); c.scale(-1, 1); c.drawImage(im, 0, y - 12 * sc, im.width * sc, im.height * sc); } else c.drawImage(im, x - 2 * sc, y - 12 * sc, im.width * sc, im.height * sc); c.restore(); } }); } }
+    { const [x, y] = k4[2]; itens.push({ d: x + y, f: () => { const [pa, pb] = proj(x, y), im = lanceCerca('m'); c.drawImage(im, pa - 2 * sc, pb - 12 * sc, im.width * sc, im.height * sc); } }); } }
   // cercados em pixel art: um lance por lote, mourões nos cantos, porteira no lado de cima; casinha de cada bicho no canto
   for (const zid of Object.keys(ZONAS)) { const Z = ZONAS[zid]; if (!Z.cerca || !zonaAtiva(zid)) continue; if (false) continue; const B = caixaZona(zid), k4 = [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]], sc = 2 * s;
     for (let k = 0; k < 4; k++) { const [ax, ay] = k4[k], [bx, by] = k4[(k + 1) % 4], n = Math.round(Math.hypot(bx - ax, by - ay));
@@ -613,7 +620,7 @@ function pas(x, y, s, a) { const q = Math.max(1, Math.round(2 * s)); c.save(); c
 // fumaça da chaminé
 function fumaca(x, y, s) { for (let k = 0; k < 3; k++) { const f = ((tempo * 0.35 + k / 3) % 1); c.globalAlpha = 0.55 * (1 - f); c.fillStyle = '#f4f1ea'; const r = (3 + f * 6) * s; c.fillRect(Math.round(x + f * 10 * s - r), Math.round(y - f * 34 * s - r), r * 2, r * 2); } c.globalAlpha = 1; }
 // chão desenhado uma vez numa imagem grande
-let chaoCache = null, fundoMata = null;
+let chaoCache = null, fundoMata = null, fundoCeu = null; 
 function chao() {
   if (chaoCache) return chaoCache;
   if (!DES.carregado()) return null;
@@ -629,7 +636,7 @@ function chao() {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const px = (x - y) * 32 + ox, py = (x + y - x0 - y0 + 1) * 16 + oy;
     const agua = y + 0.5 > RIO[0] && y + 0.5 < RIO[1];
-    if (!agua && !limpo(x + .5, y + .5, 2.2)) continue; // longe da fazenda: a copa da mata (fundo) aparece
+    if (!limpo(x + .5, y + .5)) continue; // fora da fazenda: só o fundo
     const n = agua ? 'agua' : caminho.has(x + ',' + y) ? 'caminho' : 'grama';
     const im = n === 'grama' ? (limpo(x + .5, y + .5) ? ((x + y) & 1 ? gr2 : gr) : gr3) : DES.IMG[n]; if (im.width) g.drawImage(im, px - 32, py - 39, 64, 64);
   }
@@ -788,42 +795,76 @@ let modoRenascer = false;
 function abreArvore(r) { modoRenascer = r; desenhaArvore(); $('dlgArvore').showModal(); }
 const visivelGalho = g => g.id === 'raiz' || tem(g.id) || g.req.some(r => tem(r));
 // mapa da árvore: cada saber fica acima do saber de que depende (o primeiro pré-requisito); os outros viram linhas tracejadas
-let layoutArv = null; const COL_ARV = 60, LIN_ARV = 80;
+let layoutArv = null; const COL_ARV = 66, LIN_ARV = 78;
 const COR_RAMO = { base: '#6fae3a', m: '#e58a3a', t: '#8a5a2b', s: '#d9413a', o: '#5a7fc2', h: '#c9a227', f: '#8e5ac2', k: '#3aa7a0', fama: '#e0a21a', criacao: '#c25a7f', lavoura: '#4c9a2a', obras: '#7a7a7a', coop: '#2f6fb0' };
+// árvore vertical: o tronco sobe pelo meio e cada ramo é um bloco estreito (até 4 cadeias lado a lado),
+// pendurado do lado esquerdo ou direito, na altura de onde ele nasce
 function layoutArvore() { if (layoutArv) return layoutArv;
-  const G = A.GALHOS, filhos = {}, ordR = Object.fromEntries(A.RAMOS.map((r, i) => [r.id, i]));
-  G.forEach(g => { const p = g.req[0]; if (p) (filhos[p] = filhos[p] || []).push(g.id); });
-  // o filho do mesmo ramo (a continuação da cadeia) fica no meio; os outros se dividem para os dois lados
-  for (const k in filhos) { const mesmo = filhos[k].filter(f => A.porId[f].ramo === A.porId[k].ramo), outros = filhos[k].filter(f => A.porId[f].ramo !== A.porId[k].ramo).sort((a, b) => ordR[A.porId[a].ramo] - ordR[A.porId[b].ramo]);
-    const meio = Math.ceil(outros.length / 2); filhos[k] = [...outros.slice(0, meio), ...mesmo, ...outros.slice(meio)]; }
-  const larg = {}, L = id => larg[id] || (larg[id] = Math.max(1, (filhos[id] || []).reduce((t, f) => t + L(f), 0)));
-  const pos = {}, poe = (id, x0, d) => { pos[id] = { x: x0 + L(id) / 2, d }; let x = x0; for (const f of filhos[id] || []) { poe(f, x, d + 1); x += L(f); } const seg = (filhos[id] || []).find(f => A.porId[f].ramo === A.porId[id].ramo); if (seg) pos[id].x = pos[seg].x; };
-  let x = 0; for (const g of G) if (!g.req.length) { poe(g.id, x, 0); x += L(g.id); }
-  const D = Math.max(...Object.values(pos).map(p => p.d)) + 1;
-  layoutArv = { pos, W: x * COL_ARV + 40, H: D * LIN_ARV + 60, xy: id => [20 + pos[id].x * COL_ARV, 30 + (D - 1 - pos[id].d) * LIN_ARV + LIN_ARV / 2] }; return layoutArv; }
+  const G = A.GALHOS, MAXC = 5, filhosMesmo = {};
+  G.forEach(g => { const p = g.req[0]; if (p && A.porId[p].ramo === g.ramo && !filhosMesmo[p]) filhosMesmo[p] = g.id; });
+  const ehSeg = new Set(Object.values(filhosMesmo)), cadeia = id => { const c = [id]; while (filhosMesmo[c[c.length - 1]]) c.push(filhosMesmo[c[c.length - 1]]); return c; };
+  const inicios = G.filter(g => !ehSeg.has(g.id)).map(g => g.id), tronco = cadeia('raiz'), pos = {}, rotulos = [];
+  tronco.forEach((id, k) => pos[id] = { x: 0, d: k });
+  const porRamo = {}; for (const id of inicios) if (id !== 'raiz') (porRamo[A.porId[id].ramo] = porRamo[A.porId[id].ramo] || []).push(cadeia(id));
+  // 4 faixas (2 de cada lado do tronco); cada ramo vai para a faixa mais baixa, para a árvore ficar equilibrada
+  const FX = [{ lado: 'e', x0: 1.6 }, { lado: 'd', x0: 1.6 }, { lado: 'e', x0: 1.6 + MAXC + 0.9 }, { lado: 'd', x0: 1.6 + MAXC + 0.9 }].map(f => ({ ...f, topo: 0 }));
+  for (const r of A.RAMOS.map(r => r.id).filter(r => porRamo[r])) {
+    const cads = porRamo[r], linhas = []; for (let k = 0; k < cads.length; k += MAXC) linhas.push(cads.slice(k, k + MAXC));
+    const anc = Math.min(...cads.map(c => { const p = A.porId[c[0]].req[0]; return p && pos[p] ? pos[p].d + 1 : 0; }));
+    const f = FX.reduce((m, q) => Math.max(anc, q.topo) + (q.x0 > 2 ? 0.5 : 0) < Math.max(anc, m.topo) + (m.x0 > 2 ? 0.5 : 0) ? q : m, FX[0]);
+    let d0 = Math.max(anc, f.topo), w = Math.min(MAXC, cads.length), xe = f.lado === 'd' ? f.x0 : -f.x0 - (w - 1);
+    const pais = cads.map(c => A.porId[c[0]].req[0]).filter(p => pos[p]), pai = pais.sort((a, b) => pos[a].d - pos[b].d)[0];
+    rotulos.push({ r, d: d0 - 0.62, x: xe + (w - 1) / 2, pai, inicios: cads.map(c => c[0]) });
+    for (const ln of linhas) { const h = Math.max(...ln.map(c => c.length)); ln.forEach((c, k) => { const x = xe + k; c.forEach((id, m) => pos[id] = { x, d: d0 + m }); }); d0 += h + 0.35; }
+    f.topo = d0 + 0.9;
+  }
+  const xs = Object.values(pos).map(p => p.x), xMin = Math.min(...xs), xMax = Math.max(...xs); for (const p of Object.values(pos)) p.x -= xMin;
+  rotulos.forEach(t => t.x -= xMin);
+  const D = Math.ceil(Math.max(...Object.values(pos).map(p => p.d))) + 2;
+  layoutArv = { pos, rotulos, W: (xMax - xMin) * COL_ARV + 90, H: D * LIN_ARV + 40, xy: id => [45 + pos[id].x * COL_ARV, 20 + (D - 1 - pos[id].d) * LIN_ARV], xyR: (x, d) => [45 + x * COL_ARV, 20 + (D - 1 - d) * LIN_ARV] }; return layoutArv; }
 function arrastaMapa(m) { if (!m || m._arr) return; m._arr = true; let d = null;
   m.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; d = { x: e.clientX, y: e.clientY, l: m.scrollLeft, t: m.scrollTop, mov: 0 }; });
   addEventListener('pointermove', e => { if (!d) return; d.mov = Math.max(d.mov, Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y)); m.scrollLeft = d.l - (e.clientX - d.x); m.scrollTop = d.t - (e.clientY - d.y); });
   addEventListener('pointerup', () => { if (d && d.mov > 6) m._arrastou = Date.now(); d = null; }); }
+// zoom do mapa da árvore: pinça com dois dedos, Ctrl + roda no PC e botões + / − / ver tudo
+let zArv = 1; const Z_ARV_MIN = 0.12, Z_ARV_MAX = 1.8;
+function zoomArv(z, px, py) { const m = $('arvMapa'), pano = m && m.querySelector('.arv-pano'); if (!pano) return;
+  z = Math.max(Z_ARV_MIN, Math.min(Z_ARV_MAX, z)); if (px == null) { px = m.clientWidth / 2; py = m.clientHeight / 2; }
+  const cx = (m.scrollLeft + px) / zArv, cy = (m.scrollTop + py) / zArv; zArv = z; pano.style.zoom = z;
+  m.scrollLeft = cx * z - px; m.scrollTop = cy * z - py; const t = $('arvZoomTxt'); if (t) t.textContent = Math.round(z * 100) + '%'; }
+function zoomArvTudo() { const m = $('arvMapa'); if (!m || !layoutArv) return; zoomArv(Math.min(m.clientWidth / layoutArv.W, m.clientHeight / layoutArv.H)); m.scrollLeft = 0; m.scrollTop = 0; }
+function pincaArv(m) { if (!m || m._pinca) return; m._pinca = true; let p0 = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const meio = t => { const r = m.getBoundingClientRect(); return [(t[0].clientX + t[1].clientX) / 2 - r.left, (t[0].clientY + t[1].clientY) / 2 - r.top]; };
+  m.addEventListener('touchstart', e => { if (e.touches.length === 2) { p0 = { d: dist(e.touches), z: zArv }; e.preventDefault(); } }, { passive: false });
+  m.addEventListener('touchmove', e => { if (p0 && e.touches.length === 2) { e.preventDefault(); const [x, y] = meio(e.touches); zoomArv(p0.z * dist(e.touches) / p0.d, x, y); m._arrastou = Date.now(); } }, { passive: false });
+  m.addEventListener('touchend', e => { if (e.touches.length < 2) p0 = null; });
+  m.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = m.getBoundingClientRect(); zoomArv(zArv * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top); }, { passive: false }); }
 function desenhaArvore() {
   const Lt = layoutArvore(), icR = Object.fromEntries(A.RAMOS.map(r => [r.id, r.ic]));
   const estado = g => tem(g.id) ? 'comprado' : g.req.every(x => tem(x)) ? (S.sementesLivres >= g.custo && modoRenascer ? 'pode' : 'livre') : 'trancado';
   let linhas = '';
-  for (const g of A.GALHOS) g.req.forEach((r, k) => { const [x1, y1] = Lt.xy(r), [x2, y2] = Lt.xy(g.id), ok = tem(g.id) && tem(r), meio = (y1 + y2) / 2;
-    linhas += `<path d="M${x1} ${y1} C${x1} ${meio} ${x2} ${meio} ${x2} ${y2}" class="${ok ? 'lig ok' : 'lig'}${k ? ' cruz' : ''}"/>`; });
+  const inicioDe = {}; Lt.rotulos.forEach(t => t.inicios.forEach(id => inicioDe[id] = t));
+  const curva = (x1, y1, x2, y2, cls) => { const meio = (y1 + y2) / 2; linhas += `<path d="M${x1} ${y1} C${x1} ${meio} ${x2} ${meio} ${x2} ${y2}" class="${cls}"/>`; };
+  // um galho por ramo: do saber de onde ele nasce até a plaquinha; da plaquinha, linhas curtas até cada cadeia
+  for (const t of Lt.rotulos) { const [lx, ly] = Lt.xyR(t.x, t.d), aberto = t.inicios.some(id => tem(id)); if (t.pai) { const [x1, y1] = Lt.xy(t.pai); curva(x1, y1, lx, ly + 10, 'lig galho' + (aberto ? ' ok' : '')); }
+    for (const id of t.inicios) { const [x2, y2] = Lt.xy(id); linhas += `<path d="M${lx} ${ly} L${x2} ${ly - 12} L${x2} ${y2}" class="lig${tem(id) ? ' ok' : ''}"/>`; } }
+  for (const g of A.GALHOS) g.req.forEach((r, k) => { if (k === 0 && inicioDe[g.id]) return; const [x1, y1] = Lt.xy(r), [x2, y2] = Lt.xy(g.id), ok = tem(g.id) && tem(r);
+    if (k === 0) curva(x1, y1, x2, y2, ok ? 'lig ok' : 'lig'); else curva(x1, y1, x2, y2, 'lig cruz' + (ok ? ' ok' : '')); });
   const nos = A.GALHOS.map(g => { const [x, y] = Lt.xy(g.id), vis = visivelGalho(g), cls = vis ? estado(g) : 'oculto';
     return `<button class="no ${cls}" data-g="${g.id}" style="left:${x}px;top:${y}px;--cr:${COR_RAMO[g.ramo] || '#6b4423'}" aria-label="${vis ? g.nome : 'Saber escondido'}"><img src="img/${icR[g.ramo] || 'i_arvore'}.png" alt=""><small>${tem(g.id) ? '✓' : fmt(g.custo)}</small></button>`; }).join('');
   const feitos = A.GALHOS.filter(g => tem(g.id)).length;
-  $('galhos').innerHTML = `<div class="arv-topo"><b>${feitos}/${A.GALHOS.length} saberes</b> · arraste para explorar · linhas tracejadas juntam dois ramos</div><div class="arv-mapa" id="arvMapa"><div class="arv-pano" style="width:${Lt.W}px;height:${Lt.H}px"><svg width="${Lt.W}" height="${Lt.H}">${linhas}</svg>${nos}</div></div>`;
+  $('galhos').innerHTML = `<div class="arv-topo"><b>${feitos}/${A.GALHOS.length} saberes</b> · arraste e faça pinça para ver</div><div class="arv-zoom"><button type="button" data-az="-" aria-label="Afastar">−</button><span id="arvZoomTxt">${Math.round(zArv * 100)}%</span><button type="button" data-az="+" aria-label="Aproximar">+</button><button type="button" data-az="tudo">Ver tudo</button></div><div class="arv-mapa" id="arvMapa"><div class="arv-pano" style="width:${Lt.W}px;height:${Lt.H}px;zoom:${zArv}"><svg width="${Lt.W}" height="${Lt.H}">${linhas}</svg>${Lt.rotulos.map(t => { const [x, y] = Lt.xyR(t.x, t.d), R = A.RAMOS.find(q => q.id === t.r); return `<span class="arv-ramo" style="left:${x}px;top:${y}px;--cr:${COR_RAMO[t.r] || '#6b4423'}">${R ? R.nome : t.r}</span>`; }).join('')}${nos}</div></div>`;
   // começa mostrando a fronteira (o saber disponível mais baixo) ou a raiz
-  const alvo = A.GALHOS.find(g => !tem(g.id) && g.req.every(x => tem(x))) || A.porId.raiz, m = $('arvMapa'); if (m && alvo) { const [x, y] = Lt.xy(alvo.id); requestAnimationFrame(() => { m.scrollLeft = x - m.clientWidth / 2; m.scrollTop = y - m.clientHeight / 2; }); }
-  arrastaMapa(m);
+  const alvo = A.GALHOS.find(g => !tem(g.id) && g.req.every(x => tem(x))) || A.porId.raiz, m = $('arvMapa'); if (m && alvo) { const [x, y] = Lt.xy(alvo.id); requestAnimationFrame(() => { m.scrollLeft = x * zArv - m.clientWidth / 2; m.scrollTop = y * zArv - m.clientHeight / 2; }); }
+  arrastaMapa(m); pincaArv(m);
   $('sementesLivres').textContent = fmt(S.sementesLivres);
   $('arvDica').textContent = modoRenascer ? 'Toque num saber para comprar. Depois, comece a nova safra.' : 'Saberes só podem ser comprados na virada de safra (menu ☰).';
   $('btRecomecar').textContent = modoRenascer ? 'Começar a nova safra' : 'Fechar';
   $('btFechaArv').hidden = modoRenascer; $('galhoInfo').innerHTML = '';
 }
 $('galhos').addEventListener('click', ev => {
+  const az = ev.target.closest('[data-az]'); if (az) { const k = az.dataset.az; if (k === 'tudo') zoomArvTudo(); else zoomArv(zArv * (k === '+' ? 1.25 : 0.8)); return; }
   const mp = $('arvMapa'); if (mp && mp._arrastou && Date.now() - mp._arrastou < 250) return;
   const b = ev.target.closest('[data-g]'); if (!b) return; const g = A.porId[b.dataset.g];
   if (!visivelGalho(g)) { $('galhoInfo').innerHTML = '<b>Saber escondido.</b> Compre o anterior do mesmo ramo para descobrir.'; return; }
@@ -857,7 +898,7 @@ function carregar(dados) {
   if (!salvo) return;
   const base = estadoNovo();
   S = Object.assign(base, salvo, { possui: Object.assign(base.possui, salvo.possui), gratis: Object.assign(base.gratis, salvo.gratis) });
-  S.buffs = S.buffs.filter(b => b.fim > Date.now()); if (!salvo.construido) S.construido = null; garanteConstr(); garanteCanteiros();
+  S.buffs = S.buffs.filter(b => b.fim > Date.now()); if (!salvo.construido) S.construido = null; garanteConstr(); garanteCanteiros(); garanteDentro();
   if (!salvo.liberados) S.liberados = LIBERA.filter(l => l.cond()).map(l => l.id);
   if (!salvo.evol) ajustaEvolSave();
   const fora = (Date.now() - (S.salvoEm || Date.now())) / 1000;
@@ -1516,12 +1557,16 @@ function desenhaEvolMapa(s) {
 }
 
 // régua: a sementinha fica sempre 8px abaixo do nível (contando contorno e sombra), em qualquer tela
-function reguaHud() { const e = $('hudNivel'), b = e.offsetTop + e.offsetHeight; if (b) document.documentElement.style.setProperty('--semente-top', (b + 18) + 'px');
+function reguaHud() { const e = $('hudNivel'), b = e.offsetTop + e.offsetHeight; if (b) document.documentElement.style.setProperty('--semente-top', (b + 24) + 'px');
   const o = !$('barraObras').hidden ? $('barraObras') : $('barraArar'); if (o && !o.hidden && o.offsetHeight) document.documentElement.style.setProperty('--obras-top', (o.offsetTop + o.offsetHeight + 18) + 'px'); }
 addEventListener('resize', reguaHud); setInterval(reguaHud, 1000);
 // ---------- comprar uma construção: paga, acha um lugar livre perto do lugar de costume e abre as Obras para o jogador ajeitar ----------
 const custoConstr = z => Math.ceil(CUSTO_CONSTR[z] * (desafio('inflacao') ? 2 : 1) * fxArv('bicho'));
 function caixaZonaEm(z, x, y) { const [zx, zy] = posZona(z), b = caixaZona(z); return { x0: b.x0 + x - zx, x1: b.x1 + x - zx, y0: b.y0 + y - zy, y1: b.y1 + y - zy }; }
+function foraDaFazenda(B) { const cl = clareira(); return B.x0 < cl.x0 + 0.5 || B.x1 > cl.x1 - 0.5 || B.y0 < RIO[1] + 0.3 || B.y1 > cl.y1 - 0.3; }
+function garanteDentro() { for (const z of Object.keys(ZONAS)) { if (!zonaAtiva(z) || z === 'casa') continue;
+  const fora = ZONAS[z].itens ? itensZona(z).some(it => foraDaFazenda(caixaItem(z, ...it))) : foraDaFazenda(caixaZona(z));
+  if (!fora) continue; if (ZONAS[z].itens && S.itemPos) delete S.itemPos[z]; const p = lugarLivreZona(z); if (p) { S.zonas = S.zonas || {}; S.zonas[z] = p; } } }
 function lugarLivreZona(z) { const [x0, y0] = posZona(z); for (let r = 0; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = Math.round(x0) + dx, y = Math.round(y0) + dy; if (posValida(caixaZonaEm(z, x, y), { zona: z })) return [x, y]; } return null; }
 function construir(z) { if (zonaAtiva(z) || !CUSTO_CONSTR[z]) return false; const cst = custoConstr(z); if (S.saldo < cst) return false;
   S.construido = Object.assign({}, S.construido, { [z]: true }); const lugar = lugarLivreZona(z); if (!lugar) { S.construido[z] = false; aviso('Não há espaço livre: amplie o terreno ou reorganize a fazenda.', true); return false; }
