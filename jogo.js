@@ -722,7 +722,7 @@ function desenhaLista() {
     const ct = custoTerreno(); h = `<button class="item ${S.saldo >= ct ? 'pode' : ''}" data-terreno="1"><canvas data-ic="mata"></canvas><span><span class="nome">Ampliar terreno</span><span class="sub">A mata recua e a fazenda cresce nos lados e no fundo: mais espaço para cercados e enfeites. Ampliações: ${S.terreno || 0}.</span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(ct)}</span></span></button>` + `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} canteiros em ${Math.ceil(S.qtdCanteiros / 16)} talhão(ões); a roça cresce sem limite, abrindo a mata.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
       E.SEMENTES.map(s => `<div class="item" style="${nivel() >= s.nivel ? '' : 'opacity:.5'}"><canvas data-ic="${s.id}"></canvas><span><span class="nome">${s.nome}</span><span class="sub">${nivel() >= s.nivel ? `${fmtT(s.tempo / velCresc())} · semente ${fmt(custoSemente(s))} · colhe ~${fmt(recompSemente(s))}. ${s.desc}` : `Libera no nível ${s.nivel}`}</span></span></div>`).join('');
   } else if (aba === 'evol') {
-    h = `<p class="dica">São 50 níveis. Cada um multiplica a produção por 1,6 e abre vaga para mais bichos. A cada 7 níveis a construção muda de cara e cresce: precisa de espaço livre em volta. Na virada de safra tudo volta ao nível 1.</p>` + Object.keys(EVOL).filter(evolVisivel).map(z => { const n = nivelEvol(z), cst = custoEvol(z), max = n >= maxEvolDe(z), muda = !max && (EVOL[z].veiculo || faixaEvol(n + 1) > faixaEvol(n)); return `<button class="item ${!max && S.saldo >= cst ? 'pode' : ''}" data-evol="${z}"><canvas data-ic="${icEvol(z, n)}"></canvas><span><span class="nome">${nomeEvol(z, n)} <b class="estrelas">${txtNivel(z, n)}</b></span><span class="sub">${max ? 'Nível máximo.' : `${muda ? 'Vira ' + nomeEvol(z, n + 1) + ' · ' : ''}${EVOL[z].veiculo ? 'feira rende x2' : 'produção x1,6 · ' + txtCap(n + 1) + (muda ? ' · cresce' : '')}`}</span>${max ? '' : `<span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span>`}</span></button>`; }).join('');
+    h = `<p class="dica">São 50 níveis. Cabem 10 de cada bicho por nível: comprou 10, evolui para abrir mais 10. No nível 50 os bichos não têm limite. Cada nível multiplica a produção por 1,6. A cada 7 níveis a construção muda de cara e cresce: precisa de espaço livre em volta. Na virada de safra tudo volta ao nível 1.</p>` + Object.keys(EVOL).filter(evolVisivel).map(z => { const n = nivelEvol(z), cst = custoEvol(z), max = n >= maxEvolDe(z), muda = !max && (EVOL[z].veiculo || faixaEvol(n + 1) > faixaEvol(n)); return `<button class="item ${!max && S.saldo >= cst ? 'pode' : ''}" data-evol="${z}"><canvas data-ic="${icEvol(z, n)}"></canvas><span><span class="nome">${nomeEvol(z, n)} <b class="estrelas">${txtNivel(z, n)}</b></span><span class="sub">${max ? 'Nível máximo.' : `${muda ? 'Vira ' + nomeEvol(z, n + 1) + ' · ' : ''}${EVOL[z].veiculo ? 'feira rende x2' : 'produção x1,6 · ' + txtCap(n + 1) + (muda ? ' · cresce' : '')}`}</span>${max ? '' : `<span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span>`}</span></button>`; }).join('');
   } else if (aba === 'deco') {
     h = `<p class="dica">Cada enfeite dá +1% de produção (até ${MAX_BONUS_DECO}%). Depois de comprar, toque em Obras para mudar de lugar.</p>` + DECOS.map(d => { const cst = custoDeco(d), n = S.decos.filter(x => x.t === d.id).length; return `<button class="item ${S.saldo >= cst ? 'pode' : ''}" data-deco="${d.id}"><canvas data-ic="${d.ic}"></canvas><span><span class="nome">${d.nome}</span><span class="sub">${d.dica || 'Enfeite para a fazenda.'} +1% de produção.</span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span></span><span class="qtd">${n}</span></button>`; }).join('');
   } else {
@@ -1476,13 +1476,13 @@ const EVOL = {
   celeiro: { bichos: ['trator', 'cooperativa'], nomes: ['Celeiro', 'Armazém', 'Silo graneleiro', 'Central de grãos', 'Porto seco', 'Terminal de grãos', 'Metrópole dos silos', 'Império dos grãos'], ic: 'cooperativa', spr: ['cooperativa', 'celeiro2', 'celeiro3', 'celeiro4', 'celeiro5', 'celeiro6', 'celeiro7', 'celeiro8'] },
   feira: { bichos: [], nomes: ['Caminhão da roça', 'Caminhão baú', 'Carreta', 'Carreta frigorífica', 'Comboio', 'Frota da feira', 'Ferrovia da roça', 'Império da logística'], spr: ['caminhao', 'caminhao2', 'carreta', 'carreta'], veiculo: true },
 };
-// 50 níveis por construção, em 8 faixas de aparência (uma a cada 7 níveis); cada nível multiplica a produção por 1,6
+// 50 níveis por construção (10 bichos de cada por nível; no 50, sem limite), em 8 faixas de aparência (uma a cada 7 níveis); cada nível multiplica a produção por 1,6
 const MAX_EVOL = 49, FAIXAS = 8, MULT_NIVEL = 1.6;
 const faixaEvol = n => Math.min(FAIXAS - 1, Math.floor(n / 7));
-const capEvol = n => n >= MAX_EVOL ? Infinity : Math.ceil(10 * Math.pow(1.1, n));
+const capEvol = n => n >= MAX_EVOL ? Infinity : 10 * (n + 1); // compra 10 de cada, evolui; mais 10, evolui de novo; no nível 50 não tem limite
 const maxEvolDe = z => EVOL[z].veiculo ? FAIXAS - 1 : MAX_EVOL;
 const nomeEvol = (z, n) => EVOL[z].nomes[EVOL[z].veiculo ? n : faixaEvol(n)];
-const txtNivel = (z, n) => `Nv ${n + 1}/${maxEvolDe(z) + 1}`;
+const txtNivel = (z, n) => isFinite(maxEvolDe(z)) ? `Nv ${n + 1}/${maxEvolDe(z) + 1}` : `Nv ${n + 1}`;
 const txtCap = n => isFinite(capEvol(n)) ? 'cabem ' + capEvol(n) : 'sem limite';
 const escalaFaixa = z => EVOL[z] && !EVOL[z].veiculo ? 1 + 0.12 * faixaEvol(nivelEvol(z)) : 1;
 const idxArte = (z, n) => { const L = EVOL[z].spr ? EVOL[z].spr.length : 1; return Math.min(L - 1, Math.floor((EVOL[z].veiculo ? n : faixaEvol(n)) * L / FAIXAS)); };
@@ -1496,8 +1496,8 @@ function custoEvol(z) {
   const n = nivelEvol(z); if (n >= maxEvolDe(z)) return Infinity;
   if (EVOL[z].veiculo) return Math.ceil(2e5 * Math.pow(1000, n));
   const base = Math.max(...EVOL[z].bichos.map(id => E.PRODUTORES.find(p => p.id === id).custo));
-  const q = Math.max(capEvol(n), ...EVOL[z].bichos.map(id => S.possui[id] || 0)); // custa como os próximos bichos, e sobe 35% por nível
-  return Math.ceil(base * Math.pow(1.15, q) * 8 * Math.pow(1.6, n) * fxArv('evol:' + z)); // curva medida em sim/simular2.mjs (10 h+ na primeira safra)
+  const q = Math.max(capEvol(n), ...EVOL[z].bichos.map(id => S.possui[id] || 0)); // custa como os próximos bichos, e sobe a cada nível
+  return Math.ceil(base * Math.pow(1.15, q) * 3 * Math.pow(1.15, n) * fxArv('evol:' + z)); // curva medida em sim/simular2.mjs com 10 bichos por nível
 }
 // só aparece o que o jogador já tem (ou o caminhão, depois de liberar a feira)
 const evolVisivel = z => EVOL[z].veiculo ? (S.liberados || []).includes('feira') || (S.viagens || 0) > 0 : EVOL[z].bichos.some(id => S.possui[id] > 0);
