@@ -18,6 +18,57 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
 [hidden]{display:none!important}
+/* Almanaque do Sítio: livro em tela cheia, uma página por ramo */
+dialog.almanaque{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;background:#f3e4c2}
+dialog.almanaque[open]{display:flex;flex-direction:column;animation:none}
+.alm-topo{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:repeating-linear-gradient(0deg,#c98a4b 0 10px,#b97a3c 10px 12px);border-bottom:4px solid #3b2412;color:#fff6dc}
+.alm-topo>div{flex:1;min-width:0}.alm-topo h2{margin:0;font:800 22px/1.1 "Baloo 2",Nunito,sans-serif;text-shadow:0 2px 0 #3b2412}.alm-topo small{font:700 12px Nunito,sans-serif;opacity:.9}
+.alm-saldo{display:flex;align-items:center;gap:6px;background:#fff6dc;color:#3b2412;border:3px solid #3b2412;border-radius:12px;padding:4px 10px;box-shadow:0 3px 0 #3b2412}
+.alm-saldo .pxi{width:26px;height:26px}.alm-saldo b{font:800 22px "Baloo 2",sans-serif}.alm-saldo small{font-size:11px;color:#6b4423}
+.alm-fitas{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0;background:#e6cf9f;border-bottom:3px solid #b08a5a;scrollbar-width:none;flex:none}
+.alm-fitas button{flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px 8px;min-height:44px;border:3px solid #6b4423;border-bottom:0;border-radius:10px 10px 0 0;background:#f6ead0;font:800 13px Nunito,sans-serif;color:#3b2412;position:relative;cursor:pointer}
+.alm-fitas button .pxi{width:24px;height:24px}.alm-fitas button[data-pag="sum"]{--cr:#6b4423}.alm-fitas button.ativa{background:var(--cr,#fff6dc);color:#fff;text-shadow:0 1px 0 #0006;transform:translateY(2px)}
+.alm-fitas button.tem::after,.alm-medalha.tem::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:#5fd33a;box-shadow:0 0 0 2px #fff,0 0 8px #5fd33a}
+.alm-pagina{flex:1;overflow:auto;overscroll-behavior:contain;padding:12px 10px 18px;background:linear-gradient(color-mix(in srgb,var(--cr) 14%,transparent),transparent 220px),repeating-linear-gradient(0deg,#f3e4c2 0 27px,#e9d5ac 27px 28px)}
+.alm-intro{margin:2px 4px 12px;font:700 15px Nunito,sans-serif;color:#3b2412;text-align:center}
+.alm-sumario{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.alm-medalha{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 10px;border:3px solid #3b2412;border-radius:14px;background:#fffaf0;box-shadow:0 4px 0 color-mix(in srgb,var(--cr) 70%,#3b2412);font:inherit;color:#3b2412;cursor:pointer;text-align:center}
+.alm-medalha .pxi{width:44px;height:44px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--cr) 25%,#fff);border:3px solid var(--cr)}
+.alm-medalha b{font:800 15px "Baloo 2",Nunito,sans-serif}.alm-medalha small{font-size:11px;opacity:.8;line-height:1.2}
+.alm-barra{display:block;width:90%;height:8px;border-radius:6px;background:#e3d3b0;overflow:hidden;margin-top:4px}.alm-barra s{display:block;height:100%;background:var(--cr)}
+.alm-cabramo{display:flex;align-items:center;gap:10px;margin:0 4px 10px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--cr) 22%,#fffaf0);border:3px solid var(--cr)}
+.alm-cabramo .pxi{width:40px;height:40px}.alm-cabramo b{display:block;font:800 18px "Baloo 2",sans-serif;color:#3b2412}.alm-cabramo small{font-size:12px;color:#6b4423}
+.alm-canteiro{position:relative;margin:0 auto}.alm-canteiro svg{position:absolute;inset:0;pointer-events:none}
+.alm-lig{fill:none;stroke:#a88a64;stroke-width:4;stroke-dasharray:6 6;stroke-linecap:round}.alm-lig.perto{stroke:#8a6a48;stroke-dasharray:none;opacity:.7}.alm-lig.ok{stroke:#4c9a2a;stroke-width:6;stroke-dasharray:none;filter:drop-shadow(0 2px 0 #2d5e18)}
+.alm-cadw{position:absolute;transform:translateX(-50%);white-space:nowrap;z-index:2}.alm-cad{font:800 11px Nunito,sans-serif;font-style:normal;color:#6b4423;background:#fffaf0cc;padding:1px 6px;border-radius:6px}
+.almanaque .no{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;display:grid;place-items:center;border-radius:12px;border:3px solid #6b4423;background:#fff8e8;box-shadow:0 4px 0 #6b4423;padding:0;cursor:pointer;transition:transform .12s}
+.almanaque .no canvas,.almanaque .no img{width:42px;height:42px;image-rendering:pixelated}
+.almanaque .no small{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 11px Nunito,sans-serif;padding:1px 6px;border-radius:8px;background:#efe3c8;color:#6b4423;border:2px solid #6b4423}
+.almanaque .no.pode{border-color:#c98a00;background:#fffbe0;box-shadow:0 4px 0 #c98a00,0 0 0 3px #ffe14d;animation:pulsa 1.2s ease-in-out infinite}.almanaque .no.pode small{background:#5fd33a;color:#fff;border-color:#2f7d18}
+.almanaque .no.comprado{background:color-mix(in srgb,var(--cr) 35%,#fff);border-color:var(--cr);box-shadow:0 4px 0 color-mix(in srgb,var(--cr) 60%,#3b2412)}
+.almanaque .no .ok{position:absolute;bottom:-9px;right:-9px;width:22px;height:22px;border-radius:50%;background:#4c9a2a;color:#fff;font:800 13px/22px sans-serif;font-style:normal;border:2px solid #fff}
+.almanaque .no.trancado{border-style:dashed;background:#f2e6cc;box-shadow:none}.almanaque .no.trancado img{filter:brightness(0);opacity:.3}
+.almanaque .no.oculto{width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #8a6a48;background:#8a5a2b;box-shadow:inset 0 -4px 0 #5a3a1b}.almanaque .no.oculto .cova{font:800 16px "Baloo 2";color:#e9d5ac}
+.almanaque .no .elo{position:absolute;bottom:-12px;left:-12px;font-size:14px;font-style:normal;filter:drop-shadow(0 1px 0 #fff)}
+.almanaque .no.sel{outline:4px solid #3b82f6;outline-offset:3px}
+.almanaque .no.brotou{animation:brota .6s ease-out}@keyframes brota{0%{transform:scale(.6)}50%{transform:scale(1.25)}100%{transform:scale(1)}}
+.alm-painel{position:relative;flex:none;max-height:42dvh;overflow:auto;padding:14px 14px 8px;background:#fffaf0;border-top:4px solid #3b2412;box-shadow:0 -8px 16px #0003;animation:sobe .18s ease-out}@keyframes sobe{from{transform:translateY(40px);opacity:0}}
+.alm-x{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:10px;border:3px solid #3b2412;background:#fff6dc;font:800 16px sans-serif;cursor:pointer}
+.alm-pn-cab{display:flex;align-items:center;gap:10px;margin-right:46px}.alm-pn-cab canvas,.alm-pn-cab img{width:48px;height:48px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--cr) 25%,#fff);border:3px solid var(--cr)}
+.alm-pn-cab b{display:block;font:800 18px "Baloo 2",sans-serif}.alm-pn-cab small{color:#6b4423;font-size:12px}
+.alm-ef{margin:8px 0;font:700 15px Nunito,sans-serif}.alm-reqs{margin:0 0 8px;padding:0;list-style:none;font-size:13px}.alm-reqs .sim{color:#2f7d18}.alm-reqs .nao{color:#b23a1e}.alm-ja{font-weight:800;color:#2f7d18}
+.alm-comprar{width:100%}
+.alm-rodape{flex:none;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:#e6cf9f;border-top:3px solid #b08a5a}.alm-rodape .grande{width:100%}
+#btPrest.apagado{opacity:.55}
+
+#hudMoedas{position:relative}#hudMoedas.tocando small{color:#2f7d18;font-weight:800}#porSegToque{position:absolute;left:50%;top:calc(100% - 3px);transform:translateX(-50%);white-space:nowrap;font:800 12px Nunito,sans-serif;color:#fff;background:#2f7d18;border:2px solid #1d4d0f;border-radius:10px;padding:1px 8px;box-shadow:0 2px 0 #1d4d0f;pointer-events:none;z-index:5}#porSegToque:empty{display:none}
+.paiol-acoes{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.paiol-acoes .bt{flex:1 1 140px;min-height:56px;font-size:14px}.paiol-acoes .bt.verde{background:#d9f5c0;border-color:#2f7d18;box-shadow:0 4px 0 #2f7d18}
+.paiol-links{display:flex;gap:8px;margin:8px 0}.paiol-links .xbtn{position:static;flex:1;flex-direction:row;gap:8px;width:auto;height:52px;font-size:15px}.paiol-links .xbtn .pxi{width:32px;height:32px}
+.paiol-bts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mini-bt{font:inherit;font-size:13px;padding:8px 10px;min-height:36px;border-radius:8px;border:2px solid #6b4a2a;background:#fff3d6;color:#3b2412;cursor:pointer}
+.vagas{display:grid;gap:8px;margin:8px 0}.vaga{display:flex;align-items:center;gap:6px;padding:10px;border-radius:10px;background:#f4e6c6;border:2px dashed #b08a5a;font:inherit;color:#3b2412;text-align:left;position:relative}
+.vaga canvas,.cruza-par canvas{width:32px;height:32px}.vaga.pronta{border-style:solid;border-color:#7a3fb8;background:#efe0ff;cursor:pointer}.vaga .xprog{position:absolute;left:10px;right:10px;bottom:4px;height:4px}
+.item.cruza-par{grid-template-columns:auto minmax(0,1fr)}.cruza-par .par{display:flex;align-items:center;gap:2px;font-weight:800}.cruza-par .par canvas{width:30px;height:30px}
+#btPaiol.cheio{outline:3px solid #e0542e}
 .item.cheio{border-color:#e0a030;background:#fff6dc}
 .item.cheio .sub{color:#7a4a10;white-space:normal;-webkit-line-clamp:unset;display:block;overflow:visible}
 .evol-bt{margin-top:6px;display:inline-flex;align-items:center;gap:4px;font:inherit;font-weight:800;font-size:13px;padding:6px 10px;border-radius:8px;border:2px solid #3b2412;background:#c9c0a8;color:#3b2412;cursor:pointer}
@@ -390,7 +441,7 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 
 <header class="hud">
  <div class="nivel" id="hudNivel" title="Nível da fazenda"><span class="estrela"><img class="pxi " src="img/i_estrela.png" alt=""><b id="nivel">1</b></span><span class="xp"><i id="xp" style="width:0%"></i></span></div>
- <div class="moedas" id="hudMoedas" aria-live="off"><b><img class="pxi mini" src="img/moeda.png" alt="" style="width:24px;height:24px"><span id="saldo">0</span></b><small><span id="porSeg">0</span> por segundo</small></div>
+ <div class="moedas" id="hudMoedas" aria-live="off"><b><img class="pxi mini" src="img/moeda.png" alt="" style="width:24px;height:24px"><span id="saldo">0</span></b><small><span id="porSeg">0</span> por segundo<span id="porSegToque"></span></small></div>
  <button class="ibtn" id="btSom" aria-label="Ligar ou desligar o som"><svg><use href="#s-som"/></svg></button>
  <button class="ibtn" id="btMenu" aria-label="Menu da fazenda"><svg><use href="#s-menu"/></svg></button>
 </header>
@@ -401,14 +452,14 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <div class="fervor vazio" title="Embalo: toque rápido"><i id="fervor"></i></div>
 <div class="ceu" id="ceu" aria-hidden="true"><i id="ceuIc"></i><span id="ceuTx"></span></div>
 <div class="buffs" id="buffs"></div>
-<div class="extras"><button class="xbtn" id="btVirada" hidden><img class="pxi" src="img/i_semente.png" alt=""><span id="txtVirada">Virada</span><i class="xprog"><b id="barVirada"></b></i></button><button class="xbtn" id="btObras" hidden><img class="pxi" src="img/i_martelo.png" alt=""><span>Obras</span></button><button class="xbtn" id="btCozinha"><img class="pxi" src="img/i_panela.png" alt=""><span>Cozinha</span></button><button class="xbtn" id="btFeira"><img class="pxi" src="img/caminhao.png" alt=""><span id="txtFeira">Feira</span></button></div>
+<div class="extras"><button class="xbtn" id="btVirada" hidden><img class="pxi" src="img/i_semente.png" alt=""><span id="txtVirada">Virada</span><i class="xprog"><b id="barVirada"></b></i></button><button class="xbtn" id="btObras" hidden><img class="pxi" src="img/i_martelo.png" alt=""><span>Obras</span></button><button class="xbtn" id="btFeira"><img class="pxi" src="img/caminhao.png" alt=""><span id="txtFeira">Feira</span></button></div>
 <div class="zoom"><button class="ibtn" id="zMais" aria-label="Aproximar"><svg><use href="#s-mais"/></svg></button><button class="ibtn" id="zMenos" aria-label="Afastar"><svg><use href="#s-menos"/></svg></button><button class="ibtn" id="zTudo" aria-label="Ver a fazenda toda" title="Ver a fazenda toda"><svg><use href="#s-tudo"/></svg></button></div>
 
 <nav class="barra">
  <button class="bt" id="btColher"><img class="pxi " src="img/i_cesto.png" alt="">Colher tudo<span class="cont" id="contProntos" hidden></span></button>
  <button class="bt loja" id="btLoja"><img class="pxi " src="img/i_loja.png" alt="">Loja<span class="cont" id="contLoja" hidden></span></button>
  <button class="bt" id="btPlantar"><img class="pxi" id="icPlantar" src="img/rabanete.png" alt=""><span id="txtPlantar">Plantar tudo</span></button>
- <button class="bt" id="btArvore"><img class="pxi " src="img/i_arvore.png" alt="">Almanaque</button>
+ <button class="bt" id="btPaiol"><img class="pxi " src="img/i_paiol.png" alt="">Paiol <small id="txtPaiol">0/30</small></button>
 </nav>
 <div class="dica-ini" id="dicaIni">Plante, colha e toque na casa para ganhar moedas. Com 60 moedas, construa o galinheiro na Loja!</div>
 
@@ -458,11 +509,12 @@ body.obras #avisos{top:calc(120px + var(--topo))}
  </div>
 </dialog>
 
-<dialog id="dlgArvore">
- <div class="cab"><h2>Almanaque do Sítio</h2><button class="ibtn" id="btFechaArv" aria-label="Fechar">✕</button></div>
- <div class="corpo"><p class="dica"><img class="pxi mini" src="img/i_semente.png" alt=""> <b id="sementesLivres">0</b> sementes crioulas para gastar. <span id="arvDica"></span></p>
- <div id="galhos" class="ramos"></div>
- <div class="saber-info"><p id="galhoInfo" class="dica" aria-live="polite"></p><div class="linha"><button class="grande" id="btRecomecar">Começar a nova safra</button></div></div></div>
+<dialog id="dlgArvore" class="almanaque">
+ <div class="alm-topo"><div><h2>Almanaque do Sítio</h2><small id="almTotal"></small></div><span class="alm-saldo"><img class="pxi" src="img/i_semente.png" alt=""><b id="sementesLivres">0</b><small>crioulas</small></span><button class="ibtn" id="btFechaArv" aria-label="Fechar" hidden>✕</button></div>
+ <nav id="almFitas" class="alm-fitas" aria-label="Ramos do almanaque"></nav>
+ <div id="almPagina" class="alm-pagina"></div>
+ <div id="almPainel" class="alm-painel" hidden aria-live="polite"></div>
+ <div class="alm-rodape"><button class="grande" id="btRecomecar">Começar a nova safra</button></div>
 </dialog>
 
 <dialog id="dlgInstalar"><div class="cab"><h2>Instalar no celular</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div><div class="corpo">
@@ -483,9 +535,17 @@ body.obras #avisos{top:calc(120px + var(--topo))}
  <div class="linha"><button class="grande" id="btCarregarSave">Carregar</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <div class="convite" id="convite" hidden><img src="img/app-192.png" alt=""><span><b>Jogue como app</b><small>Tela cheia e sem internet</small></span><button id="btConvite">Instalar</button><button class="x" id="btConviteX" aria-label="Agora não">✕</button></div>
 
+<dialog id="dlgPaiol">
+ <div class="cab"><h2>Paiol</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="corpo"><p class="dica">Tudo o que você colhe fica aqui. Venda, transforme em semente, cozinhe ou cruze na estufa.</p><div id="paiolLot"></div><div class="paiol-links"><button class="xbtn" id="btCozinha"><img class="pxi" src="img/i_panela.png" alt=""><span>Cozinha</span></button><button class="xbtn" id="btCruzaLink" hidden><img class="pxi" src="img/cruzador.png" alt=""><span>Cruzar</span></button></div><div class="lista" id="listaPaiol"></div></div>
+</dialog>
+<dialog id="dlgCruza">
+ <div class="cab"><h2>Estufa de cruzamento</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
+ <div class="corpo"><p class="dica">Escolha um par: gasta 3 de cada planta do paiol. Nem sempre dá certo; a chance aparece em cada par e sobe um pouco a cada tentativa que falha.</p><div class="lista" id="listaCruza"></div></div>
+</dialog>
 <dialog id="dlgCozinha">
  <div class="cab"><h2>Cozinha da vó</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
- <div class="corpo"><p class="dica">Cada colheita vai para a despensa. Junte o bastante e cozinhe: cada receita tem um efeito.</p><div class="lista" id="listaCozinha"></div></div>
+ <div class="corpo"><p class="dica">As receitas usam a colheita do paiol. Junte o bastante e cozinhe: cada receita tem um efeito.</p><div class="lista" id="listaCozinha"></div></div>
 </dialog>
 <dialog id="dlgFeira">
  <div class="cab"><h2>Caminhão da feira</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
@@ -502,9 +562,9 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=48"></script>
-<script src="arvore.js?v=48"></script>
-<script src="desenho.js?v=48"></script>
-<script src="jogo.js?v=48"></script>
+<script src="economia.js?v=52"></script>
+<script src="arvore.js?v=52"></script>
+<script src="desenho.js?v=52"></script>
+<script src="jogo.js?v=52"></script>
 </body>
 </html>

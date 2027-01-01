@@ -1,4 +1,4 @@
-// Almanaque do Sítio: saberes permanentes comprados com sementes crioulas, só na virada de safra.
+// Almanaque do Sítio: saberes permanentes comprados com crioulas, só na virada de safra.
 // ramo = seção do Almanaque; req = saberes que precisam estar comprados. (x,y antigos ficam por compatibilidade.)
 (function (raiz) {
   const G = [
@@ -7,7 +7,7 @@
     { id: 'tronco', nome: 'Tronco grosso', custo: 5, req: ['raiz'], x: 50, y: 78, ef: 'Produção +25%.' },
     { id: 'forquilha', nome: 'Forquilha', custo: 25, req: ['tronco'], x: 50, y: 62, ef: 'Produção +50%.' },
     { id: 'copa', nome: 'Copa cheia', custo: 250, req: ['forquilha'], x: 50, y: 40, ef: 'Produção x2.' },
-    { id: 'ninho', nome: 'Ninho de sabiá', custo: 2500, req: ['copa'], x: 50, y: 22, ef: 'Cada semente crioula vale +3% (em vez de +2%).' },
+    { id: 'ninho', nome: 'Ninho de sabiá', custo: 2500, req: ['copa'], x: 50, y: 22, ef: 'Cada crioula vale +3% (em vez de +2%).' },
     { id: 'flor', nome: 'Ipê florido', custo: 25000, req: ['ninho'], x: 50, y: 7, ef: 'Produção x3. Na virada de safra, +10% de sementes.' },
     // mãos (toque) — galho baixo esquerdo
     { id: 'm1', nome: 'Mão de herança', custo: 2, req: ['raiz'], x: 34, y: 86, ef: 'Toque x2, para sempre.' },
@@ -54,12 +54,12 @@
     { id: 'o6', nome: 'Diário do caseiro', custo: 1200, req: ['o5'], ef: 'Fora do jogo rende 100%.' },
     { id: 'h5', nome: 'Pomar de herança', custo: 600, req: ['h4'], ef: 'Recomeça com 3 pés de fruta grátis.' },
     { id: 'c6', nome: 'Encomenda graúda', custo: 3000, req: ['c5'], ef: 'Prêmio das encomendas x3.' },
-    { id: 'f1', nome: 'Freguês fiel', custo: 3, req: ['raiz'], ef: 'A feira rende +50%.' },
-    { id: 'f2', nome: 'Estrada cascalhada', custo: 12, req: ['f1'], ef: 'Viagens do caminhão 25% mais rápidas.' },
+    { id: 'f1', nome: 'Freguês fiel', custo: 3, req: ['raiz'], ef: 'Vender do paiol rende +50%.', fx: [{ k: 'venda', m: 1.5 }] },
+    { id: 'f2', nome: 'Paiol de alvenaria', custo: 12, req: ['f1'], ef: 'Cabe 50% mais no paiol.', fx: [{ k: 'paiol', m: 1.5 }] },
     { id: 'f3', nome: 'Tempero da vó', custo: 40, req: ['f2'], ef: 'Receitas pedem 25% menos colheitas.' },
     { id: 'f4', nome: 'Panela grande', custo: 150, req: ['f3'], ef: 'Efeitos das receitas duram o dobro.' },
-    { id: 'f5', nome: 'Cesta farta', custo: 700, req: ['f4'], ef: 'Cesta extra da feira 2x mais comum.' },
-    { id: 'f6', nome: 'Caminhão baú', custo: 4000, req: ['f5'], ef: 'A feira rende o triplo.' },
+    { id: 'f5', nome: 'Sementeira caprichada', custo: 700, req: ['f4'], ef: 'Cada colheita vira 3 sementes em vez de 2.' },
+    { id: 'f6', nome: 'Comprador da capital', custo: 4000, req: ['f5'], ef: 'Vender do paiol rende o triplo.', fx: [{ k: 'venda', m: 3 }] },
     { id: 'k1', nome: 'Nuvem carregada', custo: 4, req: ['tronco'], ef: 'Chuva de frutas vem 40% mais vezes.' },
     { id: 'k2', nome: 'Fruta madura', custo: 15, req: ['k1'], ef: 'Frutas da chuva valem o dobro.' },
     { id: 'k3', nome: 'Noite clara', custo: 50, req: ['k2'], ef: 'Vaga-lumes valem o triplo.' },
@@ -97,7 +97,7 @@
   COOP.forEach((req, i) => G.push({ id: `coop${i + 1}`, nome: `Cooperativa regional ${ROMANO[i] || i + 1}`, custo: Math.round(50 * Math.pow(8, i)), req: i ? [...req, `coop${i}`] : req, ef: `Produção de tudo x${i < 5 ? 2 : 3}.`, fx: [{ k: 'prod', m: i < 5 ? 2 : 3 }], ramo: 'coop' }));
   // toque, colheita, sementes e descontos
   [['to', 'Calo na mão', 'toque', 'Toque', [2, 2, 3, 3, 5, 10], 'm1', 5], ['co', 'Cesto largo', 'colheita', 'Colheitas', [1.5, 2, 2, 3, 5, 10], 't1', 5],
-   ['se', 'Sementeira', 'sem', 'Sementes crioulas na virada', [1.1, 1.15, 1.2, 1.25, 1.5], 'ninho', 3000], ['de', 'Barganha', 'bicho', 'Bichos e construções', [0.95, 0.9, 0.9, 0.85, 0.8], 'f1', 10]]
+   ['se', 'Sementeira', 'sem', 'Crioulas na virada', [1.1, 1.15, 1.2, 1.25, 1.5], 'ninho', 3000], ['de', 'Barganha', 'bicho', 'Bichos e construções', [0.95, 0.9, 0.9, 0.85, 0.8], 'f1', 10]]
     .forEach(([pre, nome, k, txt, ms, base, c0]) => ms.forEach((m, t) => {
       G.push({ id: `${pre}${t + 1}`, nome: `${nome} ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(9, t)), req: [t ? `${pre}${t}` : base], ef: m < 1 ? `${txt} custam ${Math.round((1 - m) * 100)}% menos.` : `${txt} rendem x${String(m).replace('.', ',')}.`, fx: [{ k, m }], ramo: k === 'toque' ? 'm' : k === 'colheita' ? 't' : k === 'sem' ? 'base' : 'f' });
     }));
@@ -110,7 +110,7 @@
     { id: 's', nome: 'Sorte', desc: 'Joaninhas.', ic: 'joaninha' },
     { id: 'o', nome: 'Descanso', desc: 'Ganho fora do jogo.', ic: 'casa' },
     { id: 'h', nome: 'Começo rápido', desc: 'Recomeçar mais forte e preços.', ic: 'galinha' },
-    { id: 'f', nome: 'Feira e cozinha', desc: 'Caminhão e receitas.', ic: 'caminhao' },
+    { id: 'f', nome: 'Paiol e cozinha', desc: 'Venda, sementes e receitas.', ic: 'i_paiol' },
     { id: 'k', nome: 'Clima', desc: 'Chuva de frutas e noite.', ic: 'girassol' },
     { id: 'fama', nome: 'Fama', desc: 'Fitas, marcos e encomendas.', ic: 'i_fita' },
     { id: 'criacao', nome: 'Criação', desc: 'Cada bicho produz mais.', ic: 'vaca' },
