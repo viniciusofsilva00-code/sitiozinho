@@ -326,6 +326,7 @@ function mexeBichos(dt) {
   for (const b of bichos) {
     b.pulo = Math.max(0, b.pulo - dt * 2);
     if (b.espera > 0) { b.espera -= dt; if (b.espera <= 0) { const A2 = areaBicho(b.id); b.tx = Math.min(A2.x1, Math.max(A2.x0, b.x + (Math.random() - .5) * 3)); b.ty = Math.min(A2.y1, Math.max(A2.y0 + 1, b.y + (Math.random() - .5) * 3)); } continue; }
+    { const A3 = areaBicho(b.id); if (b.x < A3.x0 - 0.3 || b.x > A3.x1 + 0.3 || b.y < A3.y0 - 0.3 || b.y > A3.y1 + 0.3) { b.x = b.tx = A3.x0 + Math.random() * (A3.x1 - A3.x0); b.y = b.ty = A3.y0 + 1 + Math.random() * Math.max(0, A3.y1 - A3.y0 - 1); } } // cercado mudou: bicho volta para dentro
     const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
     if (d < 0.05) { b.espera = 1 + Math.random() * 4; continue; }
     const st = Math.min(d, vel[b.id] * dt); b.x += dx / d * st; b.y += dy / d * st;
@@ -336,8 +337,12 @@ function mexeBichos(dt) {
 // ---------- câmera ----------
 const cv = $('tela'), c = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1, zoom = 1, camX = 0, camY = 0;
+// celular fraco: se os quadros demoram demais por alguns segundos, desenha em resolução 1x (pixel art continua nítida)
+let qualidadeBaixa = localStorage.getItem('sitiozinho.leve') === '1', mediaQuadro = 16, quadrosLentos = 0;
+function vigiaQuadro(dt) { if (qualidadeBaixa || document.hidden || dt > 500) return; mediaQuadro = mediaQuadro * 0.95 + dt * 0.05; quadrosLentos = mediaQuadro > 30 ? quadrosLentos + 1 : 0;
+  if (quadrosLentos > 120 && (window.devicePixelRatio || 1) > 1) { qualidadeBaixa = true; localStorage.setItem('sitiozinho.leve', '1'); tamanho(); } }
 function tamanho() {
-  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  DPR = Math.min(qualidadeBaixa ? 1 : 2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
 }
 function centraliza() { const g = Math.min(1, (S.possui.galinha + S.possui.porco + S.qtdCanteiros / 8) / 30); zoom = Math.max(H > W ? 0.66 : 0.55, Math.min(1.2, W / (420 + g * 300))); const [sx, sy] = proj(INICIO_ROCA[0] - 2 * (1 - g) + 0.5, INICIO_ROCA[1] - 2 * (1 - g) + 0.5); camX += W / 2 - sx; camY += H * (H > W ? 0.5 : 0.54) - sy; }
@@ -509,10 +514,13 @@ function desenha() {
   { if (!fundoCeu || fundoCeu.h !== H) { fundoCeu = c.createLinearGradient(0, 0, 0, H); fundoCeu.addColorStop(0, '#4f9a33'); fundoCeu.addColorStop(1, '#438a2b'); fundoCeu.h = H; } c.fillStyle = fundoCeu; c.fillRect(0, 0, W, H); }
   // chão pronto numa imagem só (grama, rio, caminho)
   const ch = chao();
-  if (ch) c.drawImage(ch.cv, camX - ch.ox * s, camY - ch.oy * s, ch.cv.width * s, ch.cv.height * s);
+  // desenha só o pedaço do chão que aparece na tela (a imagem inteira, grande, travava o celular a cada quadro)
+  if (ch) { const dx = camX - ch.ox * s, dy = camY - ch.oy * s, u0 = Math.max(0, Math.floor(-dx / s)), v0 = Math.max(0, Math.floor(-dy / s)), u1 = Math.min(ch.cv.width, Math.ceil((W - dx) / s) + 1), v1 = Math.min(ch.cv.height, Math.ceil((H - dy) / s) + 1);
+    if (u1 > u0 && v1 > v0) c.drawImage(ch.cv, u0, v0, u1 - u0, v1 - v0, dx + u0 * s, dy + v0 * s, (u1 - u0) * s, (v1 - v0) * s); }
   // brilho da água
   c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(1, 1.5 * s);
-  for (let i = 0; i < 24; i++) { const k = ((tempo * 0.03 + i / 24) % 1) * 56 - 16; const [x1, y1] = proj(k, RIO[0] + 0.5 + (i % 2) * 1.0); c.globalAlpha = 0.5 + 0.5 * Math.sin(tempo * 2 + i); c.beginPath(); c.moveTo(x1 - 6 * s, y1); c.lineTo(x1 + 6 * s, y1 + 3 * s); c.stroke(); }
+  // brilhos do rio num traço só (24 traços separados travavam o quadro no celular)
+  c.globalAlpha = 0.7; c.beginPath(); for (let i = 0; i < 24; i++) { if (Math.sin(tempo * 2 + i) < -0.2) continue; const k = ((tempo * 0.03 + i / 24) % 1) * 56 - 16; const [x1, y1] = proj(k, RIO[0] + 0.5 + (i % 2) * 1.0); c.moveTo(x1 - 6 * s, y1); c.lineTo(x1 + 6 * s, y1 + 3 * s); } c.stroke();
   c.globalAlpha = 1;
   const somb = (px, py, rx) => { c.fillStyle = 'rgba(20,40,10,.22)'; c.beginPath(); c.ellipse(px, py, rx * s, rx * 0.45 * s, 0, 0, 7); c.fill(); };
   // itens ordenados por profundidade
@@ -538,7 +546,7 @@ function desenha() {
           const im = lanceCerca(porteira), x = Math.min(pa, qa), y = Math.min(pb, qb);
           c.save(); if (esq) { c.translate(pa + 2 * sc, 0); c.scale(-1, 1); c.drawImage(im, 0, y - 12 * sc, im.width * sc, im.height * sc); } else c.drawImage(im, x - 2 * sc, y - 12 * sc, im.width * sc, im.height * sc); c.restore(); } }); } }
     { const [x, y] = k4[2]; itens.push({ d: x + y, f: () => { const [pa, pb] = proj(x, y), im = lanceCerca('m'); c.drawImage(im, pa - 2 * sc, pb - 12 * sc, im.width * sc, im.height * sc); } }); }
-    if (Z.casinha) { const fx = EVOL[zid] ? faixaEvol(nivelEvol(zid)) : 0, cx2 = B.x0 + 1.3 + 0.45 * fx, cy2 = B.y0 + 1.1 + 0.45 * fx, sp = EVOL[zid] ? sprEvol(zid) : Z.casinha; itens.push({ d: cx2 + cy2, f: () => { const [px, py] = proj(cx2, cy2); somb(px, py, 20); spr(c, sp, px, py, s, (EVOL[zid] ? 1.2 + 0.14 * fx + 0.01 * (nivelEvol(zid) % 7) : 1) * festaEsc(zid), !!(S.girada && S.girada[zid])); alvos.push({ ...cx(sp, px, py, s), tipo: 'casa', x: cx2, y: cy2 }); } }); } }
+    if (Z.casinha) { const fx = EVOL[zid] ? faixaEvol(nivelEvol(zid)) : 0, cx2 = B.x0 + Math.min(1.6 + 0.45 * fx, (B.x1 - B.x0) / 2), cy2 = B.y0 + Math.min(1.5 + 0.45 * fx, (B.y1 - B.y0) / 2), sp = EVOL[zid] ? sprEvol(zid) : Z.casinha; itens.push({ d: cx2 + cy2, f: () => { const [px, py] = proj(cx2, cy2); c.fillStyle = 'rgba(122,82,44,.55)'; c.beginPath(); c.ellipse(px, py - 2 * s, (26 + 5 * fx) * s, (13 + 2.5 * fx) * s, 0, 0, Math.PI * 2); c.fill(); somb(px, py, 20); spr(c, sp, px, py, s, (EVOL[zid] ? 1.2 + 0.14 * fx + 0.01 * (nivelEvol(zid) % 7) : 1) * festaEsc(zid), !!(S.girada && S.girada[zid])); alvos.push({ ...cx(sp, px, py, s), tipo: 'casa', x: cx2, y: cy2 }); } }); } }
   // canteiros
   prontos = 0;
   for (let i = 0; i < S.qtdCanteiros; i++) {
@@ -556,7 +564,7 @@ function desenha() {
   // casa (sempre)
   { const [x, y] = itensZona('casa')[0]; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); const fc = faseCasa(); spr(c, fc, px, py, s, 1, viraItem('casa', 0, false)); fumaca(px + 14 * s, py - (fc === 'casa' ? 122 : fc === 'casa2' ? 140 : 160) * s, s); alvos.push({ ...cx(fc, px, py, s, 1, .4), tipo: 'casa', casaPrincipal: true, x, y }); } }); }
   // construções e árvores compradas
-  const lugar = (id, pos, zona) => { const q = Math.min(LIMITE[id], S.possui[id]); for (let i = 0; i < q; i++) { let [x, y] = pos[i] || pos[0]; let vira = zona ? viraItem(zona, i, i % 2 === 1) : i % 2 === 1; if (id === 'trator') { const L = ROTA_TRATOR.x1 - ROTA_TRATOR.x0, u = (tempo * 0.55 + i * L * 2 / 3) % (2 * L); x = ROTA_TRATOR.x0 + (u < L ? u : 2 * L - u); y = ROTA_TRATOR.y - (i % 2) * 0.5; vira = u >= L; } itens.push({ d: x + y, f: () => { const [px, py0] = proj(x, y), lv = zona ? levanta('item', zona, i) : 0; if (lv) sombraLevanta(px, py0, s, PE_ITEM[zona] * 14); const py = py0 - lv * s; if (id === 'pomar' || id === 'colmeia' || id === 'trator') somb(px, py, id === 'pomar' ? 16 : 12); const bal = (id === 'pomar' ? 1 + Math.sin(tempo * 1.5 + i) * 0.012 : 1) * (zona ? festaEsc(zona, i) : 1); if (id === 'moinho') desenhaMoinho(px, py, s * festaEsc('moinhos', i), i, vira); else spr(c, (id === 'pomar' || id === 'estufa' || id === 'colmeia' || id === 'cooperativa') ? sprEvol(ZONA_DE[id]) : id, px, py, s, bal, vira); alvos.push({ ...cx(id, px, py, s), tipo: 'prod', id, x, y }); } }); } };
+  const lugar = (id, pos, zona) => { const q = Math.min(LIMITE[id], S.possui[id]); for (let i = 0; i < q; i++) { let [x, y] = pos[i] || pos[0]; let vira = zona ? viraItem(zona, i, i % 2 === 1) : i % 2 === 1; if (id === 'trator') { const B = zonaAtiva('celeiro') ? caixaZona('celeiro') : null; if (B) { x = B.x1 + 0.7; y = B.y0 + 0.9 + i * 1.2; } vira = true; } /* estacionados ao lado do celeiro */ itens.push({ d: x + y, f: () => { const [px, py0] = proj(x, y), lv = zona ? levanta('item', zona, i) : 0; if (lv) sombraLevanta(px, py0, s, PE_ITEM[zona] * 14); const py = py0 - lv * s; if (id === 'pomar' || id === 'colmeia' || id === 'trator') somb(px, py, id === 'pomar' ? 16 : 12); const bal = (id === 'pomar' ? 1 + Math.sin(tempo * 1.5 + i) * 0.012 : 1) * (zona ? festaEsc(zona, i) : 1); if (id === 'moinho') desenhaMoinho(px, py, s * festaEsc('moinhos', i), i, vira); else spr(c, (id === 'pomar' || id === 'estufa' || id === 'colmeia' || id === 'cooperativa') ? sprEvol(ZONA_DE[id]) : id, px, py, s, bal, vira); alvos.push({ ...cx(id, px, py, s), tipo: 'prod', id, x, y }); } }); } };
   for (const id of ['pomar', 'colmeia', 'estufa', 'moinho', 'cooperativa']) lugar(id, itensZona(ZONA_DE[id]), ZONA_DE[id]);
   lugar('trator', SEDE.trator);
   // muitos bichos: fora da tela não desenha; de longe vai sem sombra e sem toque (fica leve no celular)
@@ -720,8 +728,11 @@ function tocar(x, y) {
 
 // ---------- loja ----------
 let aba = 'prod', lote = 1;
+// quantos comprar de uma vez: 1, 10, 100 ou o máximo que o dinheiro (e o espaço) permitem
+function nLote(p) { if (lote !== 'max') return lote; let lo = 0, hi = 1; while (hi < 1e6 && S.saldo >= custoProd(p, hi)) { lo = hi; hi *= 2; }
+  while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (S.saldo >= custoProd(p, m)) lo = m; else hi = m; } return Math.max(1, lo); }
 // quanto cada compra melhora: simula a compra e mede a diferença (e em quanto tempo se paga)
-function valorCompra(p) { const cst = custoProd(p, lote); if (!isFinite(cst)) return { ganho: 0, paga: Infinity }; const a = porSegSemBuff(); S.possui[p.id] += lote; const d = porSegSemBuff() - a; S.possui[p.id] -= lote; return { ganho: d, paga: d > 0 ? cst / d : Infinity }; }
+function valorCompra(p) { const n = nLote(p), cst = custoProd(p, n); if (!isFinite(cst)) return { ganho: 0, paga: Infinity }; const a = porSegSemBuff(); S.possui[p.id] += n; const d = porSegSemBuff() - a; S.possui[p.id] -= n; return { ganho: d, paga: d > 0 ? cst / d : Infinity }; }
 function valorMelhoria(id, cst) { const a = porSegSemBuff(), t0 = valorToque(); S.melhorias.push(id); const d = porSegSemBuff() - a, dt = valorToque() - t0; S.melhorias.pop();
   if (d > 0.0001) return { paga: cst / d, txt: `+${fmt(d)}/s · se paga em ${fmtT(cst / d)}` };
   return { paga: Infinity, txt: dt > 0 ? `Toque: +${fmt(dt)} por toque (${fmt(t0)} → ${fmt(t0 + dt)})` : '' }; }
@@ -735,9 +746,9 @@ function desenhaLista() {
     for (const p of E.PRODUTORES) {
       const visivel = S.possui[p.id] > 0 || S.totalVida >= p.custo * 0.4 || p.id === 'pintinho';
       if (!visivel) { h += `<div class="item oculto"><canvas data-ic="${p.id}" data-sil="1"></canvas><span><span class="nome">???</span><span class="sub">Junte ${fmt(p.custo * 0.4)} no total para descobrir</span></span></div>`; break; }
-      if (!zonaAtiva(ZONA_CONSTR[p.id])) { const z = ZONA_CONSTR[p.id], cc = custoConstr(z); h += `<div class="item cheio"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}</span><span class="sub">Precisa de ${ZONAS[z].nome.toLowerCase().replace(/^./, m => m.toUpperCase())} antes. Compre e escolha o lugar na fazenda.</span><button class="evol-bt ${S.saldo >= cc ? 'pode' : ''}" data-constr="${z}">🔨 Construir · ${fmt(cc)}</button></span></div>`; if (!S.possui[p.id]) break; continue; }
+      if (!zonaAtiva(ZONA_CONSTR[p.id])) { const z = ZONA_CONSTR[p.id], cc = custoConstr(z); h += `<div class="item cheio"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}${lote === 'max' && nq > 1 ? ` <small class="qmax">×${fmt(nq)}</small>` : ''}</span><span class="sub">Precisa de ${ZONAS[z].nome.toLowerCase().replace(/^./, m => m.toUpperCase())} antes. Compre e escolha o lugar na fazenda.</span><button class="evol-bt ${S.saldo >= cc ? 'pode' : ''}" data-constr="${z}">🔨 Construir · ${fmt(cc)}</button></span></div>`; if (!S.possui[p.id]) break; continue; }
       if (S.possui[p.id] >= capDe(p.id)) { const z = zonaEvolDe(p.id); h += `<div class="item cheio" data-cheio="${p.id}"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome} <b class="qtd-txt">${S.possui[p.id]}/${capDe(p.id)}</b></span><span class="sub">Cheio! Evolua para ${txtNivel(z, nivelEvol(z) + 1)}: ${txtCap(nivelEvol(z) + 1)} e produção x1,6.</span><button class="evol-bt ${S.saldo >= custoEvol(z) ? 'pode' : ''}" data-evol="${z}"><img class="pxi mini" src="img/i_evoluir.png" alt="">Evoluir · ${fmt(custoEvol(z))}</button></span></div>`; continue; }
-      const cst = custoProd(p, lote), pode = S.saldo >= cst;
+      const nq = nLote(p), cst = custoProd(p, nq), pode = S.saldo >= cst;
       h += `<button class="item ${pode ? 'pode' : ''}" data-p="${p.id}"><canvas data-ic="${p.id}"></canvas><span><span class="nome">${p.nome}</span><span class="sub">${p.frase}</span><span class="valor">${melhor === p.id ? '<b class="melhor">Melhor compra</b>' : ''}+${fmt(val[p.id].ganho)}/s na próxima${lote > 1 ? ' (x' + lote + ')' : ''}${isFinite(val[p.id].paga) ? ' · se paga em ' + fmtT(val[p.id].paga) : ''}</span>${barraMarco(p.id)}<span class="preco">${isFinite(cst) ? `<img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}` : 'Proibido no desafio'}</span></span><span class="qtd">${S.possui[p.id] || ""}</span></button>`;
     }
   } else if (aba === 'cant') {
@@ -780,7 +791,7 @@ $('lista').addEventListener('click', ev => {
   const bp = ev.target.closest('[data-p]'), bm = ev.target.closest('[data-m]'), ba = ev.target.closest('[data-arar]');
   { const bc = ev.target.closest('[data-constr]'); if (bc) { if (construir(bc.dataset.constr)) $('dlgLoja').close(); else { som('erro'); aviso(`Construir custa ${fmt(custoConstr(bc.dataset.constr))}`); } return; } }
   { const be = ev.target.closest('[data-evol]'); if (be) { abreEvol(be.dataset.evol); return; } }
-  if (bp) { const p = E.PRODUTORES.find(x => x.id === bp.dataset.p), cst = custoProd(p, lote); if (S.saldo >= cst) { const antes = S.possui[p.id]; S.saldo -= cst; S.possui[p.id] += lote; som('compra'); montaBichos(true); if (antes === 0 && cercadoDe(p.id)) { const B = caixaZona(cercadoDe(p.id)); for (let k = 0; k < 6; k++) brotar.push([B.x0 + Math.random() * (B.x1 - B.x0), B.y0 + Math.random() * (B.y1 - B.y0)]); aviso(`${ZONAS[cercadoDe(p.id)].nome} construído!`); } const pos = ZONA_DE[p.id] ? itensZona(ZONA_DE[p.id]) : null; if (pos && p.id !== 'trator') for (let k = antes; k < Math.min(S.possui[p.id], LIMITE[p.id]); k++) brotar.push(pos[k]); } }
+  if (bp) { const p = E.PRODUTORES.find(x => x.id === bp.dataset.p), nq = nLote(p), cst = custoProd(p, nq); if (S.saldo >= cst) { const antes = S.possui[p.id]; S.saldo -= cst; S.possui[p.id] += nq; som('compra'); montaBichos(true); if (antes === 0 && cercadoDe(p.id)) { const B = caixaZona(cercadoDe(p.id)); for (let k = 0; k < 6; k++) brotar.push([B.x0 + Math.random() * (B.x1 - B.x0), B.y0 + Math.random() * (B.y1 - B.y0)]); aviso(`${ZONAS[cercadoDe(p.id)].nome} construído!`); } const pos = ZONA_DE[p.id] ? itensZona(ZONA_DE[p.id]) : null; if (pos && p.id !== 'trator') for (let k = antes; k < Math.min(S.possui[p.id], LIMITE[p.id]); k++) brotar.push(pos[k]); } }
   else if (bm) { const m = melhoriasDisponiveis().find(x => x.id === bm.dataset.m); if (m && S.saldo >= m.custo) { S.saldo -= m.custo; S.melhorias.push(m.id); som('compra'); aviso(m.nome + '!'); } }
   else if (ev.target.closest('[data-todas]')) { let n = 0; for (const m of melhoriasDisponiveis().sort((x, y) => x.custo - y.custo)) if (S.saldo >= m.custo) { S.saldo -= m.custo; S.melhorias.push(m.id); n++; } if (n) { som('fita'); vibra([10, 20, 10]); aviso(`${n} melhorias compradas!`); } }
   else if (ev.target.closest('[data-deco]')) compraDeco(ev.target.closest('[data-deco]').dataset.deco);
@@ -789,7 +800,7 @@ $('lista').addEventListener('click', ev => {
   desenhaLista();
 });
 document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b)); desenhaLista(); });
-$('lote').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; lote = +b.dataset.n; $('lote').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenhaLista(); });
+$('lote').addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (!b) return; lote = b.dataset.n === 'max' ? 'max' : +b.dataset.n; $('lote').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenhaLista(); });
 
 // ---------- menu, renascimento e árvore ----------
 const ganhoRenascer = () => Math.max(0, Math.floor((E.nivelPrestigio(S.totalVida - (S.baseHeranca || 0)) * multMedalhas() - S.sementes) * (tem('flor') ? 1.1 : 1) * fxArv('sem')));
@@ -960,6 +971,7 @@ function logica() { // relógio real: segue em segundo plano
 }
 let tAnt = performance.now();
 function quadro(t) {
+  if (tAnt) vigiaQuadro(t - tAnt);
   const dt = Math.min(0.1, (t - tAnt) / 1000); tAnt = t; tempo += dt;
   mexeBichos(dt); passoChuva(dt); ambiente(tempo); desceFervor(dt); for (const p of poeira) p.t += dt * 1.4; poeira = poeira.filter(p => p.t < 1);
   for (const f of flut) f.t += dt / 1.2; flut = flut.filter(f => f.t < 1);
@@ -1599,7 +1611,7 @@ function foraDaFazenda(B) { const cl = clareira(); return B.x0 < cl.x0 + 0.5 || 
 function garanteDentro() {
   { const cl = clareira(); let mudou = false; (S.rocaPos || []).forEach((q, i) => { if (q && (q[0] < cl.x0 + 0.5 || q[0] + 1 > cl.x1 - 0.5 || q[1] < RIO[1] + 0.3 || q[1] + 1 > cl.y1 - 0.3)) { S.rocaPos[i] = null; mudou = true; } }); if (mudou) { cantVer++; garanteCanteiros(); } }
   for (const z of Object.keys(ZONAS)) { if (!zonaAtiva(z) || z === 'casa') continue;
-  const fora = ZONAS[z].itens ? itensZona(z).some(it => foraDaFazenda(caixaItem(z, ...it))) : foraDaFazenda(caixaZona(z));
+  const fora = ZONAS[z].itens ? itensZona(z).some(it => foraDaFazenda(caixaItem(z, ...it))) : foraDaFazenda(caixaZona(z)) || !posValida(caixaZona(z), { zona: z }); // fora da cerca ou em cima de outro cercado
   if (!fora) continue; if (ZONAS[z].itens && S.itemPos) delete S.itemPos[z]; const p = lugarLivreZona(z); if (p) { S.zonas = S.zonas || {}; S.zonas[z] = p; } } }
 function lugarLivreZona(z) { const [x0, y0] = posZona(z); for (let r = 0; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = Math.round(x0) + dx, y = Math.round(y0) + dy; if (posValida(caixaZonaEm(z, x, y), { zona: z })) return [x, y]; } return null; }
 function construir(z) { if (zonaAtiva(z) || !CUSTO_CONSTR[z]) return false; const cst = custoConstr(z); if (S.saldo < cst) return false;
@@ -1685,6 +1697,6 @@ setInterval(() => { if ($('dlgCruza').open) abreCruza(); }, 1000);
 
 // inicia por último: todas as constantes do arquivo já existem
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? {});
-if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
 
 }
