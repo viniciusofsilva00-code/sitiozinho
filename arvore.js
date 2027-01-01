@@ -101,6 +101,15 @@
     .forEach(([pre, nome, k, txt, ms, base, c0]) => ms.forEach((m, t) => {
       G.push({ id: `${pre}${t + 1}`, nome: `${nome} ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(9, t)), req: [t ? `${pre}${t}` : base], ef: m < 1 ? `${txt} custam ${Math.round((1 - m) * 100)}% menos.` : `${txt} rendem x${String(m).replace('.', ',')}.`, fx: [{ k, m }], ramo: k === 'toque' ? 'm' : k === 'colheita' ? 't' : k === 'sem' ? 'base' : 'f' });
     }));
+  // saberes especiais: liberam funcionários e mecânicas únicas (não são só multiplicadores)
+  [['esp_vendedor', 'Vendedor da feira', 15, ['raiz'], 'Libera o Vendedor: vende sozinho o excedente do paiol.'],
+   ['esp_melhorista', 'Melhorista', 60, ['esp_vendedor'], 'Libera o Melhorista: colhe os cruzamentos prontos e já recomeça o mesmo par.'],
+   ['esp_capataz', 'Capataz', 250, ['esp_melhorista'], 'Libera o Capataz: construções com funcionário produzem 20% mais rápido e a roça trabalha 25% mais rápido.'],
+   ['esp_comprador', 'Comprador de bichos', 1200, ['esp_capataz'], 'Libera o Comprador: compra sozinho o bicho de melhor retorno quando custa menos de 5% do saldo.'],
+   ['esp_administrador', 'Administrador', 6000, ['esp_comprador'], 'Libera o Administrador: compra sozinho as melhorias da Loja quando custam menos de 10% do saldo.'],
+   ['esp_mestre', 'Mestre de obras', 30000, ['esp_administrador'], 'Libera o Mestre de obras: evolui sozinho as construções quando custa menos de 10% do saldo.'],
+   ['esp_gerente', 'Gerente geral', 150000, ['esp_mestre'], 'Libera o Gerente geral: os automáticos gastam até metade do saldo e trabalham 2× mais rápido.']]
+    .forEach(([id, nome, custo, req, ef]) => G.push({ id, nome, custo, req, ef, ramo: 'esp' }));
   const ramo = id => /^(raiz|tronco|forquilha|copa|ninho|flor)$/.test(id) ? 'base' : /^c\d/.test(id) ? 'fama' : id[0];
   G.forEach(g => { g.ramo = g.ramo || ramo(g.id); });
   const RAMOS = [
@@ -117,6 +126,7 @@
     { id: 'lavoura', nome: 'Lavoura', desc: 'Cada planta colhe mais.', ic: 'abobora' },
     { id: 'obras', nome: 'Obras', desc: 'Evoluir fica mais barato.', ic: 'i_evoluir' },
     { id: 'coop', nome: 'Cooperativas', desc: 'Juntam dois ramos e multiplicam tudo.', ic: 'cooperativa' },
+    { id: 'esp', nome: 'Especiais', desc: 'Funcionários especiais e automações.', ic: 'i_func' },
   ];
   const API = { GALHOS: G, RAMOS, porId: Object.fromEntries(G.map(g => [g.id, g])) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ARVORE = API;
