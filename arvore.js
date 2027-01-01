@@ -166,6 +166,16 @@
     { id: 'w', seta: '←', nome: 'Lavoura e mutações', curto: 'Lavoura', desc: 'Plantas mais fortes e cruzamento de plantas.', ramos: ['lavoura'], ic: 'abobora' },
     { id: 'nw', seta: '↖', nome: 'Paiol e cozinha', curto: 'Cozinha', desc: 'Paiol maior, vendas e a Cozinha da vó.', ramos: ['f'], ic: 'i_paiol' },
   ];
+  // equilíbrio (jan/2027): a primeira virada quebrava o jogo. Saberes custam 3x e cada multiplicador vale metade do ganho (x2 vira x1,5; x10 vira x5,5)
+  const vm = m => String(Math.round(m * 1000) / 1000).replace('.', ',');
+  for (const g of G) {
+    g.custo = Math.ceil(g.custo * 3);
+    for (const f of g.fx || []) if (f.m > 1) {
+      const m2 = Math.min(6, Math.round((1 + (f.m - 1) / 2) * 1000) / 1000);
+      if (g.ef) g.ef = g.ef.split('x' + vm(f.m)).join('x' + vm(m2)).split('+' + Math.round((f.m - 1) * 100) + '%').join('+' + Math.round((m2 - 1) * 100) + '%');
+      f.m = m2;
+    }
+  }
   const API = { GALHOS: G, RAMOS, CAMINHOS, porId: Object.fromEntries(G.map(g => [g.id, g])) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ARVORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

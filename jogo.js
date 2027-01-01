@@ -37,7 +37,7 @@ function estadoNovo() {
     qtdCanteiros: E.CANTEIRO.inicial, canteiros: [], ultSemente: 'rabanete',
     buffs: [], som: true, salvoEm: Date.now(), inicio: Date.now(), dicaVista: false,
     enc: null, encFeitas: 0, encProx: Date.now() + 30000, tipo: null, albumP: [], albumS: [], tiposJoaninha: [], liberados: [], vibra: true, ambiente: true, cartas: [], zonas: {}, decos: [], construido: { casa: true }, mutantes: [], plantaXp: {}, terreno: 0,
-    libMigrado: true, func: {}, funcRoca: {}, espPausa: {}, especiePomar: 'fr_laranja', frutasMut: [], albumF: [], ciclo: {}, maquinas: {}, paiol: {}, sacola: {}, nivelPaiol: 0, cruzas: [], vagasCruza: 0, cruzaFalhas: {}, atravessador: false, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0, evol: {}, itemPos: {}, girada: {}, vira: {},
+    libMigrado: true, equil1: true, func: {}, funcRoca: {}, espPausa: {}, especiePomar: 'fr_laranja', frutasMut: [], albumF: [], ciclo: {}, maquinas: {}, paiol: {}, sacola: {}, nivelPaiol: 0, cruzas: [], vagasCruza: 0, cruzaFalhas: {}, atravessador: false, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0, evol: {}, itemPos: {}, girada: {}, vira: {},
   };
 }
 let S = estadoNovo();
@@ -57,7 +57,7 @@ function fmt(n) {
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); if (s < 60) return s + ' s'; if (s < 3600) return Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : ''); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + ' h' + (m ? ' ' + m + ' min' : ''); };
 
 // ---------- regras ----------
-const bonusSemente = () => tem('ninho') ? 0.03 : E.BONUS_SEMENTE;
+const bonusSemente = () => tem('ninho') ? 0.015 : E.BONUS_SEMENTE;
 const bonusFita = () => tem('c1') ? 0.03 : E.BONUS_FITA;
 const pctSinergia = () => tem('c2') ? 0.08 : 0.05;
 // efeitos genéricos dos saberes (fx): produto dos multiplicadores comprados com a chave k
@@ -317,7 +317,7 @@ let naPrevia = false;
 const chaveMapa = () => naPrevia ? mapaDe : (() => { const c = clareira(); return c.x0 + ',' + c.x1 + ',' + c.y1; })() + '|' + (S.terreno || 0) + '|' + JSON.stringify(S.zonas || {}) + '|' + (S.decos || []).map(d => d.x + ',' + d.y).join(';');
 function montaMapa() {
   const yF = Math.max(21.6, clareira().y1);
-  const cl0 = clareira(); MUNDO = { x0: Math.floor(cl0.x0) - 20, x1: Math.ceil(cl0.x1) + 20, y0: -22, y1: Math.min(Math.ceil(cl0.y1) + 20, 140) };
+  const cl0 = clareira(); MUNDO = { x0: Math.floor(cl0.x0) - 6, x1: Math.ceil(cl0.x1) + 6, y0: -22, y1: Math.min(Math.ceil(cl0.y1) + 6, 140) }; // sem mata em volta: margem curta (imagem do chão menor)
   MATA = []; if (SEM_MATA) return;
   for (let gy = MUNDO.y0; gy < MUNDO.y1; gy += 1.45) for (let gx = MUNDO.x0; gx < MUNDO.x1; gx += 1.45) {
     const x = gx + hash(gx, gy, 1) * 0.9, y = gy + hash(gx, gy, 2) * 0.9; if (limpo(x, y, 0.35)) continue;
@@ -787,7 +787,7 @@ function desenhaLista() {
     }
   } else if (aba === 'cant') {
     const cst = custoArar(), cheio = S.qtdCanteiros >= E.CANTEIRO.max;
-    const ct = custoTerreno(); h = `<button class="item ${S.saldo >= ct ? 'pode' : ''}" data-terreno="1"><canvas data-ic="mata"></canvas><span><span class="nome">Ampliar terreno</span><span class="sub">A mata recua e a fazenda cresce nos lados e no fundo: mais espaço para cercados e enfeites. Ampliações: ${S.terreno || 0}.</span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(ct)}</span></span></button>` + `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} canteiros em ${Math.ceil(S.qtdCanteiros / 16)} talhão(ões); a roça cresce sem limite, abrindo a mata.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
+    const ct = custoTerreno(), tMax = (S.terreno || 0) >= TERRENO_MAX; h = `<button class="item ${!tMax && S.saldo >= ct ? 'pode' : ''}" data-terreno="1" ${tMax ? 'disabled' : ''}><canvas data-ic="mata"></canvas><span><span class="nome">Ampliar terreno</span><span class="sub">A mata recua e a fazenda cresce nos lados e no fundo: mais espaço para cercados e enfeites. Ampliações: ${S.terreno || 0} de ${TERRENO_MAX}.</span><span class="preco">${tMax ? 'Tamanho máximo' : `<img class="pxi mini" src="img/moeda.png" alt="">${fmt(ct)}`}</span></span></button>` + `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} canteiros em ${Math.ceil(S.qtdCanteiros / 16)} talhão(ões); a roça cresce sem limite, abrindo a mata.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
       E.SEMENTES.map(s => `<div class="item" style="${nivel() >= s.nivel ? '' : 'opacity:.5'}"><canvas data-ic="${s.id}"></canvas><span><span class="nome">${s.nome}</span><span class="sub">${nivel() >= s.nivel ? `${fmtT(s.tempo / velCresc())} · semente ${fmt(custoSemente(s))} · colhe ~${fmt(recompSemente(s))}. ${s.desc}` : `Libera no nível ${s.nivel}`}</span></span></div>`).join('');
   } else if (aba === 'evol') {
     h = `<p class="dica">São 50 níveis. Cabem 10 de cada bicho por nível: comprou 10, evolui para abrir mais 10. No nível 50 os bichos não têm limite. Cada nível multiplica a produção por 1,6. A cada 7 níveis a construção muda de cara e cresce: precisa de espaço livre em volta. Na virada de safra tudo volta ao nível 1.</p>` + Object.keys(EVOL).filter(evolVisivel).map(z => { const n = nivelEvol(z), cst = custoEvol(z), max = n >= maxEvolDe(z), muda = !max && (EVOL[z].veiculo || faixaEvol(n + 1) > faixaEvol(n)); return `<button class="item ${!max && S.saldo >= cst ? 'pode' : ''}" data-evol="${z}"><canvas data-ic="${icEvol(z, n)}"></canvas><span><span class="nome">${nomeEvol(z, n)} <b class="estrelas">${txtNivel(z, n)}</b></span><span class="sub">${max ? 'Nível máximo.' : `${muda ? 'Vira ' + nomeEvol(z, n + 1) + ' · ' : ''}${EVOL[z].veiculo ? 'feira rende x2' : 'produção x1,6 · ' + txtCap(n + 1) + (muda ? ' · cresce' : '')}`}</span>${max ? '' : `<span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span>`}</span></button>`; }).join('');
@@ -939,7 +939,7 @@ function desenhaMapa() {
   pg.classList.add('mapa');
   pg.innerHTML = `<div class="alm-vp" id="almVp"><div class="alm-mundo" id="almMundo" style="width:${L.W}px;height:${L.H}px"><svg width="${L.W}" height="${L.H}" aria-hidden="true">${svg}</svg>${placas}${nos}</div>
     <div class="alm-zoom"><button type="button" data-z="menos" aria-label="Afastar">−</button><span id="almZoomTxt"></span><button type="button" data-z="mais" aria-label="Aproximar">+</button><button type="button" data-z="tudo">Ver tudo</button><button type="button" data-z="meio">Meio</button></div>
-    <p class="alm-dica">${modoRenascer ? 'Safra virada! Arraste para explorar a árvore e toque num saber.' : 'Saberes só podem ser aprendidos na virada de safra.'} Pinça ou +/− para zoom.</p></div>`;
+    <p class="alm-dica">${modoRenascer === 'refaz' ? 'Almanaque reequilibrado: suas crioulas voltaram. Aprenda os saberes de novo.' : modoRenascer ? 'Safra virada! Arraste para explorar a árvore e toque num saber.' : 'Saberes só podem ser aprendidos na virada de safra.'} Pinça ou +/− para zoom.</p></div>`;
   pg.querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic, !!k.dataset.sil));
   if (!vpPronto) { vpPronto = true; vpZ = 0.7; requestAnimationFrame(() => centraEm(0, 0, false)); } else aplicaVp(false);
 }
@@ -963,7 +963,7 @@ function desenhaArvore() {
   $('almFitas').innerHTML = A.CAMINHOS.map(c => `<button type="button" data-cam="${c.id}" class="${almPag === c.id ? 'ativa' : ''}${c.ramos.some(podeNoRamo) ? ' tem' : ''}" style="--cr:${corCam(c)}"><img class="pxi" src="img/${c.ic}.png" alt=""><span>${c.seta ? c.seta + ' ' : '● '}${c.curto}</span></button>`).join('');
   desenhaMapa();
   painelGalho();
-  $('btRecomecar').textContent = modoRenascer ? 'Começar a nova safra' : 'Fechar';
+  $('btRecomecar').textContent = modoRenascer === 'refaz' ? 'Voltar ao jogo' : modoRenascer ? 'Começar a nova safra' : 'Fechar';
 }
 function painelGalho() {
   const pn = $('almPainel'), g = almSel && A.porId[almSel]; pn.hidden = !g; if (!g) return;
@@ -985,6 +985,7 @@ $('almPagina').addEventListener('click', ev => { const m = ev.target.closest('.a
   const b = ev.target.closest('[data-g]'); if (!b) return; almSel = b.dataset.g; som('toque'); desenhaArvore(); });
 $('almPainel').addEventListener('click', ev => { if (ev.target.closest('[data-fecha-painel]')) { almSel = null; desenhaArvore(); return; } if (ev.target.closest('#btGalho')) aprenderGalho(almSel); });
 $('btRecomecar').onclick = () => { const r = modoRenascer; if (!r) { $('dlgArvore').close(); return; }
+  if (r === 'refaz') { modoRenascer = false; S.refazAlm = false; $('dlgArvore').close(); salvar(); return; }
   const faltam = A.GALHOS.filter(g => estadoGalho(g) === 'pode').length, vai = () => { $('dlgArvore').close(); recomecarSafra(); };
   if (faltam) confirma('Começar a safra?', `Ainda dá para aprender ${faltam} saber${faltam === 1 ? '' : 'es'}. As crioulas que sobrarem ficam guardadas para a próxima virada.`, vai); else vai(); };
 $('btFechaArv').onclick = () => $('dlgArvore').close();
@@ -1013,6 +1014,10 @@ function carregar(dados) {
   if (!salvo) return;
   const base = estadoNovo();
   S = Object.assign(base, salvo, { possui: Object.assign(base.possui, salvo.possui), gratis: Object.assign(base.gratis, salvo.gratis) });
+  S.terreno = Math.max(0, Math.min(TERRENO_MAX, Math.floor(+S.terreno || 0))); // saves de antes do limite travavam ao abrir
+  if (S.heroi && S.heroi !== 'fazendeira' && S.heroi !== 'fazendeiro') S.heroi = null;
+  // equilíbrio de jan/2027: recalcula as crioulas pela conta nova, devolve todas e deixa reaprender os saberes sem virar a safra
+  if (!salvo.equil1) { if ((S.arvore || []).length || S.sementes > 0) { S.sementes = Math.floor(E.nivelPrestigio(S.totalVida - (S.baseHeranca || 0)) * multMedalhas()); S.sementesLivres = S.sementes; S.arvore = []; S.refazAlm = true; } S.equil1 = true; }
   if (salvo.despensa && !salvo.paiol) S.paiol = Object.assign({}, salvo.despensa); delete S.despensa; S.paiol = S.paiol || {}; S.sacola = S.sacola || {}; S.cruzas = S.cruzas || []; S.cruzaFalhas = S.cruzaFalhas || {};
   S.buffs = S.buffs.filter(b => b.fim > Date.now()); if (!salvo.construido) S.construido = null; garanteConstr(); garanteCanteiros(); garanteDentro();
   if (!salvo.libMigrado) { const lib = new Set(S.arvore); if ((S.mutantes || []).length || temCruzador()) lib.add('lib_cruza'); if ((S.liberados || []).includes('cozinha') || S.receitas > 0) lib.add('lib_cozinha');
@@ -1085,7 +1090,7 @@ function quadro(t) {
 
 window.claude?.hot?.snapshot?.(() => (salvar(), S));
 function saveDemo() { const agora = Date.now(), ev = { galinheiro: 6, chiqueiro: 6, curral: 5, pomar: 5, apiario: 4, estufas: 4, moinhos: 3, celeiro: 2 };
-  return Object.assign(estadoNovo(), { v: 2, saldo: 5e10, totalSafra: 8e12, totalVida: 3e15, toques: 6000, colheitas: 900, joaninhas: 40, renascimentos: 3, sementes: 600, sementesLivres: 0, dicaVista: true, introVista: true, dividaPaga: true, heroi: 'fazendeira', nomeHeroi: 'Rosa', salvoEm: agora, terreno: 3,
+  return Object.assign(estadoNovo(), { v: 2, saldo: 5e10, totalSafra: 8e12, totalVida: 3e15, toques: 6000, colheitas: 900, joaninhas: 40, renascimentos: 3, sementes: 250, sementesLivres: 0, dicaVista: true, introVista: true, dividaPaga: true, heroi: 'fazendeira', nomeHeroi: 'Rosa', salvoEm: agora, terreno: 3,
     possui: Object.assign(estadoNovo().possui, { pintinho: 70, galinha: 70, porco: 70, vaca: 60, pomar: 60, colmeia: 50, estufa: 50, moinho: 40, trator: 30, cooperativa: 30 }),
     construido: { casa: true, galinheiro: true, chiqueiro: true, curral: true, pomar: true, apiario: true, estufas: true, moinhos: true, celeiro: true }, evol: ev, func: { galinheiro: 3, chiqueiro: 2, curral: 2, pomar: 1, apiario: 1, estufas: 1 }, maquinas: { plantadeira: true, colheitadeira: true }, ciclo: { moinhos: 999, celeiro: 999 },
     melhorias: ['luva', 'chapeu', 'calo', 'botina', 'cesto', 'enxada', 'mutirao', 'regador', 'adubo:rabanete:1', 'adubo:rabanete:2', 'adubo:milho:1'],
@@ -1101,6 +1106,7 @@ function iniciar(d) {
   if (S.qtdCanteiros === 1 && S.rocaPos && S.rocaPos[0] && (S.rocaPos[0][0] !== INICIO_ROCA[0] || S.rocaPos[0][1] !== INICIO_ROCA[1])) { const v = S.rocaPos[0]; S.rocaPos[0] = null; const [x, y] = proximaCasa(); if (Math.hypot(x - INICIO_ROCA[0], y - INICIO_ROCA[1]) < Math.hypot(v[0] - INICIO_ROCA[0], v[1] - INICIO_ROCA[1])) S.rocaPos[0] = [x, y]; else S.rocaPos[0] = v; cantVer++; }
   // a motivação, numa carta curta, só no começo do jogo
   if (!S.heroi) setTimeout(() => abreHeroi(), 900);
+  else if (S.refazAlm) setTimeout(() => { abreArvore('refaz'); avisoLongo('O Almanaque foi reequilibrado: suas crioulas voltaram. Aprenda os saberes de novo.'); }, 900);
   else if (!S.introVista && S.totalVida < 50) { S.introVista = true; setTimeout(() => { $('cartaTxt').textContent = saudacao() + ', o Vô Bento te deixou este sítio… e uma dívida de 1 milhão de moedas no banco da cidade. Plante, crie bicho e faça a fazenda render antes que o banco bata na porteira!'; $('cartaNum').textContent = 'Carta do banco · meta: 1 milhão'; $('dlgCarta').showModal(); }, 900); }
   ult = Date.now(); setInterval(logica, 100); requestAnimationFrame(quadro); setTimeout(presenteDoDia, 2500);
 }
@@ -1286,7 +1292,7 @@ document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => abaMenu(b.
 $('btVirada').onclick = () => { abaMenu('safra'); abreMenu(); setTimeout(() => $('txtPrest').scrollIntoView({ block: 'center' }), 60); };
 // botões da Cozinha e da Feira: mostram quando há algo pronto
 // quanto falta para a próxima crioula (indicador da virada de safra)
-function progressoVirada() { const g = ganhoRenascer(), mm = multMedalhas(), base = S.baseHeranca || 0, k = n => Math.pow(n / mm, 3) * E.PRESTIGIO_DIV + base;
+function progressoVirada() { const g = ganhoRenascer(), mm = multMedalhas(), base = S.baseHeranca || 0, k = n => E.totalDoNivel(n / mm) + base;
   const a = k(S.sementes + g), b = k(S.sementes + g + 1); return { g, pct: Math.max(0, Math.min(1, (S.totalVida - a) / (b - a))) }; }
 function botoesExtras() {
   { const v = progressoVirada(), mostra = v.g >= 1 || S.renascimentos > 0 || S.totalVida >= E.PRESTIGIO_DIV * 0.05; $('btVirada').hidden = !mostra;
@@ -1489,8 +1495,10 @@ function desenhaDecos(itens, s) {
 function luzDecos(a, s, luz) { for (const d of S.decos || []) if (d.t === 'd_lampiao') { const [px, py] = proj(d.x, d.y); luz(px, py - 40 * s, 70 * s, a * .7, '255,200,110'); } }
 
 // ---------- terreno: ampliar a clareira abre espaço para mais zonas e decorações ----------
+// limite: acima disso a imagem do chão passa do que o celular aguenta (~16 Mpx) e o jogo trava ao abrir
+const TERRENO_MAX = 8;
 const custoTerreno = () => Math.ceil(2e4 * Math.pow(12, S.terreno || 0));
-function ampliaTerreno() { const c2 = custoTerreno(); if (S.saldo < c2) { som('erro'); return false; } S.saldo -= c2; S.terreno = (S.terreno || 0) + 1; som('fita'); vibra([20, 40, 20]); avisoLongo('Terreno ampliado! A mata recuou e a fazenda ficou maior.'); salvar(); return true; }
+function ampliaTerreno() { const c2 = custoTerreno(); if ((S.terreno || 0) >= TERRENO_MAX) { som('erro'); aviso('O terreno já está no tamanho máximo.'); return false; } if (S.saldo < c2) { som('erro'); return false; } S.saldo -= c2; S.terreno = (S.terreno || 0) + 1; som('fita'); vibra([20, 40, 20]); avisoLongo('Terreno ampliado! A mata recuou e a fazenda ficou maior.'); salvar(); return true; }
 
 // ---------- modo Obras: mover zonas e decorações pelo terreno ----------
 let obras = false, arrasto = null;
@@ -2006,6 +2014,6 @@ function trabalhaFuncionarios() {
 
 // inicia por último: todas as constantes do arquivo já existem
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? {});
-if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { escolheHeroi, saudacao, podeLago, lanca, puxarEm, janelaPesca, sorteiaPeixe, peixes: () => PEIXES, contratarPescador, especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { TERRENO_MAX, chao, ampliaTerreno, escolheHeroi, saudacao, podeLago, lanca, puxarEm, janelaPesca, sorteiaPeixe, peixes: () => PEIXES, contratarPescador, especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
 
 }

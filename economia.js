@@ -94,8 +94,9 @@
   ];
 
   // Renascimento: vender a safra e recomeçar com Sementes Crioulas.
-  const PRESTIGIO_DIV = 1e7;   // sementes = raiz cúbica(total na vida / 1e7)
-  const BONUS_SEMENTE = 0.02;  // +2% de produção por semente crioula
+  const PRESTIGIO_DIV = 1e7;   // a primeira crioula sai perto de 1e8 moedas
+  const PRESTIGIO_EXP = 2.6;   // crioulas = (ordens de grandeza acima de 1e7) ^ 2,6: cresce devagar mesmo com totais absurdos
+  const BONUS_SEMENTE = 0.01;  // +1% de produção por semente crioula
   const BONUS_FITA = 0.02;     // +2% por fita (conquista)
 
   const OFFLINE = { fracao: 0.5, maxHoras: 8 };
@@ -103,8 +104,10 @@
   function custoUnit(p, possui) { return Math.ceil(p.custo * Math.pow(CRESC, possui)); }
   function custoLote(p, possui, n) { let t = 0; for (let i = 0; i < n; i++) t += custoUnit(p, possui + i); return t; }
   function custoCanteiro(qtd) { const a = Math.min(qtd, 64) - CANTEIRO.inicial, b = Math.max(0, qtd - 64); return Math.ceil(CANTEIRO.custo * Math.pow(CANTEIRO.cresc, Math.max(0, a)) * Math.pow(CANTEIRO.cresc2, b)); }
-  function nivelPrestigio(total) { return Math.floor(Math.cbrt(total / PRESTIGIO_DIV)); }
+  // antes era raiz cúbica: com decilhões dava centenas de milhões de crioulas e comprava a árvore toda
+  function nivelPrestigio(total) { const x = Math.log10(Math.max(1, total) / PRESTIGIO_DIV); return x > 0 ? Math.floor(Math.pow(x, PRESTIGIO_EXP) + 1e-9) : 0; }
+  function totalDoNivel(n) { return PRESTIGIO_DIV * Math.pow(10, Math.pow(Math.max(0, n), 1 / PRESTIGIO_EXP)); }
 
-  const API = { CRESC, PRODUTORES, MARCOS, MULT_CUSTO_MARCO, NOMES_MARCO, SINERGIAS, TOQUE, CANTEIRO, SEMENTES, REGA_SEG, JOANINHA, EFEITOS_JOANINHA, PRESTIGIO_DIV, BONUS_SEMENTE, BONUS_FITA, OFFLINE, custoUnit, custoLote, custoCanteiro, nivelPrestigio };
+  const API = { CRESC, PRODUTORES, MARCOS, MULT_CUSTO_MARCO, NOMES_MARCO, SINERGIAS, TOQUE, CANTEIRO, SEMENTES, REGA_SEG, JOANINHA, EFEITOS_JOANINHA, PRESTIGIO_DIV, BONUS_SEMENTE, BONUS_FITA, OFFLINE, custoUnit, custoLote, custoCanteiro, nivelPrestigio, totalDoNivel };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.ECON = API;
 })(typeof window !== 'undefined' ? window : globalThis);
