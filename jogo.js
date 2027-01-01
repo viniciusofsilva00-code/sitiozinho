@@ -1,6 +1,18 @@
 // Sitiozinho — protótipo da rodada 1b. Fazenda isométrica (visual de fazendinha) com dinâmica de clicker.
 {
 const E = window.ECON, A = window.ARVORE, { TW, TH, D, icone } = window.DES;
+// ---------- pomar: espécies de fruta (liberadas pelo nível do pomar) e frutas mutantes (estufa de cruzamento) ----------
+const FRUTAS = [
+  { id: 'fr_laranja', nome: 'Laranja', nv: 1, mult: 1 }, { id: 'fr_manga', nome: 'Manga', nv: 3, mult: 1.3 }, { id: 'fr_goiaba', nome: 'Goiaba', nv: 6, mult: 1.7 },
+  { id: 'fr_caju', nome: 'Caju', nv: 10, mult: 2.2 }, { id: 'fr_acerola', nome: 'Acerola', nv: 15, mult: 3 }, { id: 'fr_abacate', nome: 'Abacate', nv: 21, mult: 4 },
+  { id: 'fr_laranjanga', nome: 'Laranjanga', pais: ['fr_laranja', 'fr_manga'], mult: 2.2, tempo: 200 },
+  { id: 'fr_goiacaju', nome: 'Goiacaju', pais: ['fr_goiaba', 'fr_caju'], mult: 3.6, tempo: 400 },
+  { id: 'fr_aceracate', nome: 'Aceracate', pais: ['fr_acerola', 'fr_abacate'], mult: 6, tempo: 800 },
+  { id: 'fr_dragao', nome: 'Fruta-dragão dourada', pais: ['fr_laranjanga', 'fr_goiacaju'], mult: 9, tempo: 1200 },
+  { id: 'fr_ouro', nome: 'Pomo de ouro', pais: ['fr_dragao', 'fr_aceracate'], mult: 15, tempo: 1800 },
+];
+FRUTAS.forEach(f => { f.fruta = true; f.nivel = 1; if (f.pais) f.mutante = true; });
+const FRUTA_ID = Object.fromEntries(FRUTAS.map(f => [f.id, f]));
 const $ = id => document.getElementById(id);
 // ?demo=1: abre um sítio avançado num save separado (não mexe no jogo de quem já joga)
 const DEMO = /[?&]demo=/.test(location.search);
@@ -17,7 +29,7 @@ function estadoNovo() {
     qtdCanteiros: E.CANTEIRO.inicial, canteiros: [], ultSemente: 'rabanete',
     buffs: [], som: true, salvoEm: Date.now(), inicio: Date.now(), dicaVista: false,
     enc: null, encFeitas: 0, encProx: Date.now() + 30000, tipo: null, albumP: [], albumS: [], tiposJoaninha: [], liberados: [], vibra: true, ambiente: true, cartas: [], zonas: {}, decos: [], construido: { casa: true }, mutantes: [], plantaXp: {}, terreno: 0,
-    func: {}, funcRoca: {}, espPausa: {}, ciclo: {}, maquinas: {}, paiol: {}, sacola: {}, nivelPaiol: 0, cruzas: [], vagasCruza: 0, cruzaFalhas: {}, atravessador: false, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0, evol: {}, itemPos: {}, girada: {}, vira: {},
+    func: {}, funcRoca: {}, espPausa: {}, especiePomar: 'fr_laranja', frutasMut: [], albumF: [], ciclo: {}, maquinas: {}, paiol: {}, sacola: {}, nivelPaiol: 0, cruzas: [], vagasCruza: 0, cruzaFalhas: {}, atravessador: false, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0, evol: {}, itemPos: {}, girada: {}, vira: {},
   };
 }
 let S = estadoNovo();
@@ -141,6 +153,8 @@ const FITAS = [
   for (const z in NZ) for (const n of [10, 25, 50]) add(`ev_${z}_${n}`, `${NZ[z]} nível ${n}`, () => nivelEvol(z) + 1 >= n, 'i_evoluir');
   for (const sid of ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba']) for (const n of [10, 25, 50]) add(`pn_${sid}_${n}`, `${E.SEMENTES.find(x => x.id === sid).nome} nível ${n}`, () => nivelPlanta(sid) >= n, sid);
   for (const m of E.SEMENTES.filter(x => x.mutante)) add(`mu_${m.id}`, `Descobriu: ${m.nome}`, () => (S.mutantes || []).includes(m.id), m.id);
+  for (const f of FRUTAS.filter(x => x.mutante)) add(`mf_${f.id}`, `Fruta nova: ${f.nome}`, () => (S.frutasMut || []).includes(f.id), f.id);
+  add('pomar_var', 'Pomar variado', () => FRUTAS.filter(x => !x.mutante).every(f => (S.albumF || []).includes(f.id)), 'fr_abacate');
   add('mu_todas', 'Cientista da roça', () => E.SEMENTES.filter(x => x.mutante).every(m => (S.mutantes || []).includes(m.id)), 'arcoiris');
   for (const q of [100, 200, 400]) add(`ca_${q}`, `${q} canteiros`, () => S.qtdCanteiros >= q, 'terra');
   add('to_5', 'Mão de ferro', () => S.toques >= 5e4, 'i_luva'); add('to_6', 'Mão lendária', () => S.toques >= 5e5, 'i_luva');
@@ -383,7 +397,7 @@ function pulsaMoedas() { const el = $('hudMoedas'); el.classList.remove('pulsa')
 function flutua(wx, wy, txt, cor, alto = 30, leve = false) { flut.push({ wx, wy, txt, cor: cor || '#fff', t: 0, alto, leve }); if (flut.length > 60) flut.shift(); }
 
 // ---------- canteiros ----------
-const semente = id => E.SEMENTES.find(s => s.id === id);
+const semente = id => E.SEMENTES.find(s => s.id === id) || FRUTA_ID[id];
 // adubos: 4 por planta, cada um divide o tempo por 2; pedem nível da planta e custam N colheitas dela; nunca abaixo de 5 s
 const ADUBO_NIVEL = [3, 10, 20, 35], ADUBO_CUSTO = [30, 120, 500, 2000], ADUBO_NOME = ['Esterco curtido', 'Adubo de minhoca', 'Compostagem', 'Adubo da vó'], TEMPO_MIN = 5;
 const aduboDe = id => { let k = 0; while (temM(`adubo:${id}:${k + 1}`)) k++; return k; };
@@ -394,7 +408,7 @@ const nivelPlanta = id => Math.min(50, 1 + Math.floor(Math.sqrt(((S.plantaXp || 
 const multPlanta = id => Math.pow(1.1, nivelPlanta(id) - 1);
 const recompSemente = s => Math.max(s.minRecomp, porSegSemBuff() * s.recompSeg) * multColheita() * fxArv('colheita') * fxArv('planta:' + s.id) * multPlanta(s.id);
 // cruzamento: plantar num canteiro vazio entre (4 lados) duas plantas diferentes pode gerar a mutante daquele par
-const MUTANTES = E.SEMENTES.filter(x => x.mutante);
+const MUTANTES = [...E.SEMENTES.filter(x => x.mutante), ...FRUTAS.filter(x => x.mutante)];
 const sementesDisponiveis = () => E.SEMENTES.filter(x => x.mutante ? (S.mutantes || []).includes(x.id) : nivel() >= x.nivel);
 function vizinhos(i) { const p0 = campo(i), out = []; for (let j = 0; j < S.qtdCanteiros; j++) { if (j === i) continue; const q = campo(j); if (Math.abs(q[0] - p0[0]) + Math.abs(q[1] - p0[1]) === 1) out.push(j); } return out; }
 function parCruza(i) { const ids = vizinhos(i).map(j => S.canteiros[j] && S.canteiros[j].s).filter(Boolean);
@@ -906,7 +920,7 @@ $('btFechaArv').onclick = () => $('dlgArvore').close();
 $('dlgArvore').addEventListener('cancel', ev => { if (modoRenascer) ev.preventDefault(); });
 
 function recomecarSafra() {
-  const manter = { totalVida: S.totalVida, toques: S.toques, colheitas: S.colheitas, joaninhas: S.joaninhas, fitas: S.fitas, arvore: S.arvore, sementes: S.sementes, sementesLivres: S.sementesLivres, renascimentos: S.renascimentos, som: S.som, inicio: S.inicio, dicaVista: true, ultSemente: S.ultSemente, albumP: S.albumP, albumS: S.albumS, tiposJoaninha: S.tiposJoaninha, encFeitas: S.encFeitas, tipo: S.tipo, liberados: S.liberados,  cartas: S.cartas, presenteDia: S.presenteDia, sequencia: S.sequencia, vibra: S.vibra, ambiente: S.ambiente, sacola: Object.fromEntries(Object.entries(S.sacola || {}).filter(([id]) => semente(id) && semente(id).mutante)), albumR: S.albumR, receitas: S.receitas, caminhao: S.caminhao, viagens: S.viagens, chuvaProx: S.chuvaProx, chuvas: S.chuvas, desafiosFeitos: S.desafiosFeitos, mutantes: S.mutantes, plantaXp: S.plantaXp, medalhas: S.medalhas, herancas: S.herancas, baseHeranca: S.baseHeranca };
+  const manter = { totalVida: S.totalVida, toques: S.toques, colheitas: S.colheitas, joaninhas: S.joaninhas, fitas: S.fitas, arvore: S.arvore, sementes: S.sementes, sementesLivres: S.sementesLivres, renascimentos: S.renascimentos, som: S.som, inicio: S.inicio, dicaVista: true, ultSemente: S.ultSemente, albumP: S.albumP, albumS: S.albumS, tiposJoaninha: S.tiposJoaninha, encFeitas: S.encFeitas, tipo: S.tipo, liberados: S.liberados,  cartas: S.cartas, presenteDia: S.presenteDia, sequencia: S.sequencia, vibra: S.vibra, ambiente: S.ambiente, sacola: Object.fromEntries(Object.entries(S.sacola || {}).filter(([id]) => semente(id) && semente(id).mutante)), albumR: S.albumR, receitas: S.receitas, caminhao: S.caminhao, viagens: S.viagens, chuvaProx: S.chuvaProx, chuvas: S.chuvas, desafiosFeitos: S.desafiosFeitos, mutantes: S.mutantes, frutasMut: S.frutasMut, albumF: S.albumF, plantaXp: S.plantaXp, medalhas: S.medalhas, herancas: S.herancas, baseHeranca: S.baseHeranca };
   S = Object.assign(estadoNovo(), manter);
   S.rocaPos = []; cantVer++; if (tem('t1')) S.qtdCanteiros += 2; if (tem('t5')) S.qtdCanteiros += 6; garanteCanteiros();
   if (tem('h1')) { S.possui.galinha = 5; S.gratis.galinha = 5; }
@@ -1228,11 +1242,11 @@ let poeira = [];
 function fmtTempo(seg) { seg = Math.max(0, Math.round(seg)); const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s2 = seg % 60; return h ? `${h} h${m ? ' ' + m + ' min' : ''}` : m ? `${m} min${s2 && m < 10 ? ' ' + s2 + ' s' : ''}` : `${s2} s`; }
 
 // Chuva de frutas: de tempos em tempos, 15 s de frutas caindo para pegar.
-let chuva = null; const FRUTAS = ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba'];
+let chuva = null; const FRUTAS_CHUVA = ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba'];
 function comecaChuva() { chuva = { fim: tempo + (tem('k4') ? 25 : 15), prox: 0, frutas: [], pegas: 0, ganho: 0 }; S.chuvaProx = Date.now() + (8 + Math.random() * 6) * 60000 / (tem('k1') ? 1.4 : 1); som('chuva'); avisoLongo(`Chuva de frutas! Pegue o máximo que puder em ${tem('k4') ? 25 : 15} segundos!`); som('fita'); }
 function passoChuva(dt) {
   if (!chuva) { if (Date.now() > (S.chuvaProx || 0) && liberado('chuva') && !document.hidden && !document.querySelector('dialog[open]')) comecaChuva(); return; }
-  if (tempo < chuva.fim && tempo > chuva.prox) { chuva.prox = tempo + 0.32; chuva.frutas.push({ x: 30 + Math.random() * (W - 60), y: -30, vy: 90 + Math.random() * 70, r: Math.random() * 6.28, n: FRUTAS[Math.floor(Math.random() * Math.min(FRUTAS.length, 1 + nivel() / 3))], ouro: Math.random() < (tem('k5') ? 0.15 : 0.05) }); }
+  if (tempo < chuva.fim && tempo > chuva.prox) { chuva.prox = tempo + 0.32; chuva.frutas.push({ x: 30 + Math.random() * (W - 60), y: -30, vy: 90 + Math.random() * 70, r: Math.random() * 6.28, n: FRUTAS_CHUVA[Math.floor(Math.random() * Math.min(FRUTAS_CHUVA.length, 1 + nivel() / 3))], ouro: Math.random() < (tem('k5') ? 0.15 : 0.05) }); }
   for (const f of chuva.frutas) { f.y += f.vy * dt; f.r += dt * 2; }
   chuva.frutas = chuva.frutas.filter(f => f.y < H + 40);
   if (tempo > chuva.fim && !chuva.frutas.length) { if (chuva.pegas) avisoLongo(`Fim da chuva: ${chuva.pegas} fruta${chuva.pegas === 1 ? '' : 's'}, +${fmt(chuva.ganho)}`); S.chuvas = (S.chuvas || 0) + 1; chuva = null; }
@@ -1559,7 +1573,8 @@ let festa = null;
 function festaEsc(z, i = 0) { if (!festa || festa.z !== z) return 1; const u = festa.t - i * 0.09; return u > 0 && u < 0.6 ? 1 + Math.sin(u / 0.6 * Math.PI) * 0.22 : 1; }
 function evoluir(z) {
   const cst = custoEvol(z); if (!isFinite(cst) || S.saldo < cst) return false;
-  const n0 = nivelEvol(z); S.evol = Object.assign({}, S.evol, { [z]: n0 + 1 });
+  const n0 = nivelEvol(z), esp0 = z === 'pomar' ? especiesPomar().length : 0; S.evol = Object.assign({}, S.evol, { [z]: n0 + 1 });
+  if (z === 'pomar' && especiesPomar().length > esp0) { const nf = FRUTA_ID[especiesPomar().filter(id => !FRUTA_ID[id].mutante).pop()]; setTimeout(() => avisoLongo(`Nova fruta no pomar: ${nf.nome}! Escolha no Paiol.`), 900); }
   if (ZONAS[z] && !EVOL[z].veiculo && faixaEvol(n0 + 1) > faixaEvol(n0) && !cabeCrescer(z)) { S.evol[z] = n0; som('erro'); aviso('Sem espaço para crescer! Abra espaço em volta nas Obras ou amplie o terreno.', true, true); return false; }
   S.saldo -= cst; chaoCache = null;
   som('fita'); vibra([20, 40, 20, 40, 60]);
@@ -1636,22 +1651,35 @@ const capPaiol = () => Math.round(30 * Math.pow(1.6, S.nivelPaiol || 0) * fxArv(
 const ocupadoPaiol = () => Object.values(S.paiol || {}).reduce((a, q) => a + q, 0);
 const custoAmpliar = () => Math.ceil(Math.max(300 * Math.pow(5, S.nivelPaiol || 0), porSegSemBuff() * 90 * Math.pow(1.7, S.nivelPaiol || 0)));
 const custoAtravessador = () => Math.ceil(Math.max(2e4, porSegSemBuff() * 900));
-const precoVenda = id => recompSemente(semente(id)) * fxArv('venda');
+const precoVenda = id => FRUTA_ID[id] ? precoFrutaBase() * FRUTA_ID[id].mult * fxArv('venda') : recompSemente(semente(id)) * fxArv('venda');
+const especiesPomar = () => FRUTAS.filter(f => f.mutante ? (S.frutasMut || []).includes(f.id) : nivelEvol('pomar') + 1 >= f.nv).map(f => f.id);
+const especieAtual = () => FRUTA_ID[especiesPomar().includes(S.especiePomar) ? S.especiePomar : 'fr_laranja'];
+function escolheEspecie(id) { if (!especiesPomar().includes(id)) return false; S.especiePomar = id; return true; }
+const frutasPorLote = () => { const nb = EVOL.pomar.bichos.reduce((a, id) => a + (S.possui[id] || 0), 0); return Math.max(2, Math.min(30, Math.ceil(nb / 3))); };
+const precoFrutaBase = () => Math.max(1, taxaZona('pomar') * tempoCiclo('pomar') / frutasPorLote());
+// o lote do pomar vira frutas da espécie escolhida; o que não cabe no paiol vai para a feira pela metade.
+// colheita manual com o paiol cheio (sem atravessador) espera; o Fruticultor vende na feira.
+function entregaFrutas(v, vendeSobra) { const f = especieAtual(), q = Math.max(1, Math.round(v / precoFrutaBase())), livre = Math.max(0, capPaiol() - ocupadoPaiol());
+  if (!livre && !vendeSobra && !S.atravessador) return null; const g = Math.min(q, livre), sobra = q - g, pv = precoVenda(f.id);
+  if (g) guardaNoPaiol(f.id, g); const vendido = sobra * pv * 0.5; if (vendido) ganhar(vendido); if (!(S.albumF || []).includes(f.id)) S.albumF = [...(S.albumF || []), f.id];
+  return { q: g, f, v: g * pv + vendido, vendido }; }
 function ampliarPaiol() { const c = custoAmpliar(); if (S.saldo < c) { som('erro'); return false; } S.saldo -= c; S.nivelPaiol = (S.nivelPaiol || 0) + 1; som('compra'); vibra(15); salvar(); return true; }
 function vender(id, q) { q = Math.min(q, S.paiol[id] || 0); if (q <= 0) return 0; const v = precoVenda(id) * q; S.paiol[id] -= q; if (!S.paiol[id]) delete S.paiol[id]; ganhar(v); return v; }
 function venderTudo() { let t = 0; for (const id of Object.keys(S.paiol)) t += vender(id, S.paiol[id]); return t; }
 function virarSemente(id, q) { q = Math.min(q, S.paiol[id] || 0); if (q <= 0) return false; S.paiol[id] -= q; if (!S.paiol[id]) delete S.paiol[id]; S.sacola[id] = (S.sacola[id] || 0) + q * semPorColheita(); return true; }
 function botaoPaiol() { const o = ocupadoPaiol(), c = capPaiol(), pronta = (S.cruzas || []).some(k => k && k.fim <= Date.now());
   $('txtPaiol').textContent = `${fmt(o)}/${fmt(c)}`; $('btPaiol').classList.toggle('alerta', o >= c || pronta || receitaPronta()); $('btPaiol').classList.toggle('cheio', o >= c); }
+const espPomarHtml = () => (zonaAtiva('pomar') ? `<h5>Pomar: qual fruta colher</h5><div class="esp-pomar">${FRUTAS.map(f => { const lib = especiesPomar().includes(f.id), at = especieAtual().id === f.id;
+        return `<button class="esp${at ? ' at' : ''}" data-fr="${f.id}" ${lib ? '' : 'disabled'}><canvas data-ic="${f.id}" ${lib ? '' : 'data-sil="1"'}></canvas><small>${lib ? f.nome : f.mutante ? 'Cruzamento' : `Pomar nv ${f.nv}`}</small>${lib ? `<b>×${String(f.mult).replace('.', ',')}</b>` : ''}</button>`; }).join('')}</div>` : '');
 function abrePaiol() {
   const o = ocupadoPaiol(), c = capPaiol(), ids = Object.keys(S.paiol).filter(id => S.paiol[id] > 0 && semente(id)), total = ids.reduce((a, id) => a + precoVenda(id) * S.paiol[id], 0), ca = custoAmpliar();
   const sac = Object.entries(S.sacola || {}).filter(([id, q]) => q > 0 && semente(id));
   $('paiolLot').innerHTML = `<span class="marco"><span class="prog"><i style="width:${Math.min(100, o / c * 100)}%"></i></span><small>${fmt(o)}/${fmt(c)} no paiol${o >= c ? ' · <b class="falta">cheio</b>' : ''}</small></span>`;
-  $('listaPaiol').innerHTML = `<div class="paiol-acoes"><button class="bt ${ids.length ? 'verde' : ''}" data-pa="tudo" ${ids.length ? '' : 'disabled'}>Vender tudo <b>+${fmt(total)}</b></button><button class="bt" data-pa="ampliar" ${S.saldo >= ca ? '' : 'disabled'}>Ampliar para ${fmt(Math.round(30 * Math.pow(1.6, (S.nivelPaiol || 0) + 1) * fxArv('paiol')))} <b>${fmt(ca)}</b></button></div>`
-    + (ids.length ? ids.map(id => { const sm = semente(id), q = S.paiol[id]; return `<div class="item paiol-item${sm.mutante ? ' mutante' : ''}"><canvas data-ic="${id}"></canvas><span><span class="nome">${sm.nome} <small class="tag">${fmt(q)}</small></span><span class="sub">Vende por ${fmt(precoVenda(id))} cada. 1 colheita vira ${semPorColheita()} sementes.</span><span class="paiol-bts"><button class="mini-bt" data-pv="${id}">Vender ${fmt(q)}</button><button class="mini-bt" data-ps="${id}" data-q="1">1 em semente</button><button class="mini-bt" data-ps="${id}" data-q="${q}">Tudo em semente</button></span></span></div>`; }).join('') : '<p class="dica">O paiol está vazio. Colha a roça: tudo o que você colhe fica guardado aqui.</p>')
+  $('listaPaiol').innerHTML = `<div class="paiol-acoes"><button class="bt ${ids.length ? 'verde' : ''}" data-pa="tudo" ${ids.length ? '' : 'disabled'}>Vender tudo <b>+${fmt(total)}</b></button><button class="bt" data-pa="ampliar" ${S.saldo >= ca ? '' : 'disabled'}>Ampliar para ${fmt(Math.round(30 * Math.pow(1.6, (S.nivelPaiol || 0) + 1) * fxArv('paiol')))} <b>${fmt(ca)}</b></button></div>` + espPomarHtml()
+    + (ids.length ? ids.map(id => { const sm = semente(id), q = S.paiol[id]; return `<div class="item paiol-item${sm.mutante ? ' mutante' : ''}"><canvas data-ic="${id}"></canvas><span><span class="nome">${sm.nome} <small class="tag">${fmt(q)}</small></span><span class="sub">Vende por ${fmt(precoVenda(id))} cada.${sm.fruta ? ' Fruta do pomar: dá para cruzar na estufa.' : ` 1 colheita vira ${semPorColheita()} sementes.`}</span><span class="paiol-bts"><button class="mini-bt" data-pv="${id}">Vender ${fmt(q)}</button>${sm.fruta ? '' : `<button class="mini-bt" data-ps="${id}" data-q="1">1 em semente</button><button class="mini-bt" data-ps="${id}" data-q="${q}">Tudo em semente</button>`}</span></span></div>`; }).join('') : '<p class="dica">O paiol está vazio. Colha a roça: tudo o que você colhe fica guardado aqui.</p>')
     + `<h5>Sementes guardadas</h5>${sac.length ? `<p class="dica">${sac.map(([id, q]) => `${semente(id).nome}: <b>${fmt(q)}</b>`).join(' · ')}</p>` : '<p class="dica">Nenhuma. Sem semente guardada, as comuns são compradas na hora de plantar; as mutantes não estão à venda.</p>'}`
     + (S.atravessador ? '<p class="dica">Atravessador contratado: o que não couber no paiol é vendido na hora pela metade do preço.</p>' : `<button class="item ${S.saldo >= custoAtravessador() ? 'pode' : ''}" data-pa="atrav"><img class="tipo-ic" src="img/caminhao.png" alt=""><span><span class="nome">Contratar atravessador</span><span class="sub">Com o paiol cheio, a colheita é vendida na hora pela metade do preço, em vez de ficar esperando no canteiro.</span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(custoAtravessador())}</span></span></button>`);
-  $('listaPaiol').querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic));
+  $('listaPaiol').querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic, !!k.dataset.sil));
   $('btCruzaLink').hidden = !temCruzador(); if (!$('dlgPaiol').open) $('dlgPaiol').showModal();
 }
 $('btPaiol').onclick = () => { som('toque'); abrePaiol(); };
@@ -1659,6 +1687,7 @@ $('btCruzaLink').onclick = () => { $('dlgPaiol').close(); abreCruza(); };
 $('listaPaiol').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.pa === 'tudo') { const v = venderTudo(); if (v) { som('colhe'); pulsaMoedas(); aviso('Vendeu tudo: +' + fmt(v)); } }
   else if (b.dataset.pa === 'ampliar') { if (ampliarPaiol()) aviso(`Paiol ampliado: cabem ${fmt(capPaiol())}`); }
+  else if (b.dataset.fr) { if (escolheEspecie(b.dataset.fr)) { som('toque'); aviso(`O pomar agora colhe ${FRUTA_ID[b.dataset.fr].nome.toLowerCase()}.`); } }
   else if (b.dataset.pa === 'atrav') { const c = custoAtravessador(); if (S.saldo >= c) { S.saldo -= c; S.atravessador = true; som('compra'); aviso('Atravessador contratado!'); } else som('erro'); }
   else if (b.dataset.pv) { const v = vender(b.dataset.pv, S.paiol[b.dataset.pv] || 0); if (v) { som('colhe'); pulsaMoedas(); aviso('+' + fmt(v)); } }
   else if (b.dataset.ps) { if (virarSemente(b.dataset.ps, +b.dataset.q)) { som('planta'); aviso(`+${fmt(+b.dataset.q * semPorColheita())} sementes de ${semente(b.dataset.ps).nome.toLowerCase()}`); } }
@@ -1679,11 +1708,11 @@ function iniciarCruza(mid, vaga) { const m = MUTANTES.find(x => x.id === mid); i
 function colherCruza(vaga) { const k = (S.cruzas || [])[vaga]; if (!k || k.fim > Date.now()) return null; const m = MUTANTES.find(x => x.id === k.m);
   const deu = cruzaForcada !== null ? cruzaForcada : Math.random() < chanceEstufa(m); cruzaForcada = null; S.cruzas[vaga] = null; S.cruzaFalhas = S.cruzaFalhas || {};
   if (!deu) { S.cruzaFalhas[m.id] = (S.cruzaFalhas[m.id] || 0) + 1; som('erro'); aviso('O cruzamento não pegou. Não veio nada.'); salvar(); return 'falhou'; }
-  S.cruzaFalhas[m.id] = 0; S.sacola[m.id] = (S.sacola[m.id] || 0) + SEM_MUT; const nova = !(S.mutantes || []).includes(m.id); if (nova) S.mutantes = [...(S.mutantes || []), m.id];
-  som('fita'); vibra([30, 30, 60]); avisoLongo(`Deu certo! ${SEM_MUT} sementes de ${m.nome}${nova ? '. Mutante nova!' : ''}`); salvar(); return 'mutante'; }
+  S.cruzaFalhas[m.id] = 0; let nova; if (m.fruta) { guardaNoPaiol(m.id, SEM_MUT); nova = !(S.frutasMut || []).includes(m.id); if (nova) S.frutasMut = [...(S.frutasMut || []), m.id]; } else { S.sacola[m.id] = (S.sacola[m.id] || 0) + SEM_MUT; nova = !(S.mutantes || []).includes(m.id); if (nova) S.mutantes = [...(S.mutantes || []), m.id]; }
+  som('fita'); vibra([30, 30, 60]); avisoLongo(m.fruta ? `Deu certo! ${SEM_MUT} ${m.nome.toLowerCase()} no paiol${nova ? '. Nova espécie no pomar!' : ''}` : `Deu certo! ${SEM_MUT} sementes de ${m.nome}${nova ? '. Mutante nova!' : ''}`); salvar(); return 'mutante'; }
 function abreCruza() {
   if (!temCruzador()) { const d = DECO.cruzador, c = custoDeco(d); $('listaCruza').innerHTML = `<p class="dica">Construa a Estufa de cruzamento para cruzar as plantas do paiol.</p><button class="item ${S.saldo >= c ? 'pode' : ''}" data-cz="comprar"><canvas data-ic="cruzador"></canvas><span><span class="nome">${d.nome}</span><span class="sub">${d.dica}</span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(c)}</span></span></button>`; }
-  else { const nome = id => semente(id).nome, conhece = id => (S.mutantes || []).includes(id), disp = id => !semente(id).mutante ? nivel() >= semente(id).nivel : conhece(id), livre = [...Array(vagasCruza()).keys()].find(v => !(S.cruzas || [])[v]);
+  else { const nome = id => semente(id).nome, conhece = id => (S.mutantes || []).includes(id) || (S.frutasMut || []).includes(id), disp = id => semente(id).fruta ? especiesPomar().includes(id) : !semente(id).mutante ? nivel() >= semente(id).nivel : conhece(id), livre = [...Array(vagasCruza()).keys()].find(v => !(S.cruzas || [])[v]);
     const vagas = [...Array(vagasCruza()).keys()].map(v => { const k = (S.cruzas || [])[v]; if (!k) return `<div class="vaga livre">Vaga ${v + 1}: livre</div>`; const m = MUTANTES.find(x => x.id === k.m), falta = (k.fim - Date.now()) / 1000;
       return falta > 0 ? `<div class="vaga"><canvas data-ic="${m.pais[0]}"></canvas>+<canvas data-ic="${m.pais[1]}"></canvas><span>Cruzando… ${fmtT(falta)}</span><i class="xprog"><b style="width:${Math.min(100, (Date.now() - k.em) / (k.fim - k.em) * 100).toFixed(1)}%"></b></i></div>` : `<button class="vaga pronta" data-abre="${v}"><canvas data-ic="${m.pais[0]}"></canvas>+<canvas data-ic="${m.pais[1]}"></canvas><span><b>Pronto!</b> Toque para ver se deu certo</span></button>`; }).join('');
     const pares = MUTANTES.filter(m => m.pais.every(disp)).map(m => { const tem_ = m.pais.map(p => S.paiol[p] || 0), pode = livre !== undefined && tem_.every(q => q >= PAIS_Q), c = chanceEstufa(m);
@@ -1732,10 +1761,12 @@ function loteDobrado(z) { return nivelFunc(z) >= 5 && Math.random() < 0.1 ? 2 : 
 // avança o relógio de todas as construções; quem tem funcionário colhe sozinho
 function passaCiclos(dt) { S.ciclo = S.ciclo || {}; let ganho = 0;
   for (const z in PRODUCAO) { if (!temProducao(z)) continue; const T = tempoCiclo(z); let p = (S.ciclo[z] || 0) + dt;
-    if (nivelFunc(z) >= 1) { if (p >= T) { const n = Math.floor(p / T); let v = taxaZona(z) * T * n; if (nivelFunc(z) >= 5) v *= 1.1; ganho += v; p -= n * T; autoColheu(z, v); } } else p = Math.min(p, T);
+    if (nivelFunc(z) >= 1) { if (p >= T) { const n = Math.floor(p / T); let v = taxaZona(z) * T * n; if (nivelFunc(z) >= 5) v *= 1.1; if (z === 'pomar') entregaFrutas(v, true); else ganho += v; p -= n * T; autoColheu(z, v); } } else p = Math.min(p, T);
     S.ciclo[z] = p; }
   if (ganho) ganhar(ganho); return ganho; }
-function colherZona(z, wx, wy) { if (!prontoZona(z)) return 0; const v = taxaZona(z) * tempoCiclo(z) * loteDobrado(z); S.ciclo[z] = 0; ganhar(v); S.lotesColhidos = (S.lotesColhidos || 0) + 1;
+function colherZona(z, wx, wy) { if (!prontoZona(z)) return 0; const v = taxaZona(z) * tempoCiclo(z) * loteDobrado(z);
+  if (z === 'pomar') { const r = entregaFrutas(v, false); if (!r) { if (wx != null) { aviso('Paiol cheio! Venda ou amplie o paiol para colher as frutas.'); som('erro'); } return 0; }
+    S.ciclo[z] = 0; S.lotesColhidos = (S.lotesColhidos || 0) + 1; if (wx != null) { flutua(wx, wy, `+${fmt(r.q)} ${r.f.nome.toLowerCase()}`, '#ffb347', 40); som('colhe'); vibra(8); } return r.v; } S.ciclo[z] = 0; ganhar(v); S.lotesColhidos = (S.lotesColhidos || 0) + 1;
   if (wx != null) { flutua(wx, wy, '+' + fmt(v), '#ffe14d', 40); voar(wx, wy, 0); som('colhe'); vibra(8); } return v; }
 let autoPop = {};
 function autoColheu(z, v) { const ag = Date.now(); if (document.hidden || (autoPop[z] || 0) > ag - 2500) return; autoPop[z] = ag; const a = ancoraLote(z); if (a) flutua(a[0], a[1], '+' + fmt(v), '#ffe14d', 40, true); }
@@ -1756,7 +1787,7 @@ function desenhaLotes(s) { for (const z in PRODUCAO) { if (!temProducao(z)) cont
     c.fillStyle = pronto ? '#fff6dc' : 'rgba(255,246,220,.85)'; c.strokeStyle = '#3b2412'; c.lineWidth = 3; c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fill(); c.stroke();
     if (!pronto) { c.strokeStyle = auto ? '#4c9a2a' : '#e0a21a'; c.lineWidth = 4; c.beginPath(); c.arc(px, py, r - 4, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); c.stroke(); }
     c.beginPath(); c.moveTo(px - 5, py + r - 1); c.lineTo(px, py + r + 7); c.lineTo(px + 5, py + r - 1); c.fillStyle = '#fff6dc'; c.fill();
-    const im = DES.IMG[PRODUCAO[z].ic]; if (im && im.complete && im.naturalWidth) { const k = r * 1.35; c.imageSmoothingEnabled = false; c.drawImage(im, px - k / 2, py - k / 2, k, k); }
+    const im = DES.IMG[z === 'pomar' ? especieAtual().id : PRODUCAO[z].ic]; if (im && im.complete && im.naturalWidth) { const k = r * 1.35; c.imageSmoothingEnabled = false; c.drawImage(im, px - k / 2, py - k / 2, k, k); }
     if (auto) { c.fillStyle = '#4c9a2a'; c.beginPath(); c.arc(px + r * 0.75, py - r * 0.75, 6, 0, Math.PI * 2); c.fill(); }
     c.restore();
     if (pronto) alvos.push({ x0: px - r - 6, x1: px + r + 6, y0: py - r - 6, y1: py + r + 10, tipo: 'lote', z, x: a[0], y: a[1] }); } }
@@ -1838,6 +1869,6 @@ function trabalhaFuncionarios() {
 
 // inicia por último: todas as constantes do arquivo já existem
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? {});
-if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
 
 }
