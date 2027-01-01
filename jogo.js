@@ -586,7 +586,7 @@ function luzDoDia() { const u = window.SITIO_U ?? (Date.now() / 1000 % CICLO) / 
 function noite() { const L = luzDoDia(), s = zoom; if (L.n < 0.01 && L.q < 0.01) return;
   c.save();
   if (L.q > 0.01) { c.globalCompositeOperation = 'overlay'; c.fillStyle = `rgba(255,120,40,${L.q * 0.42})`; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(255,200,170,${L.q * 0.25})`; c.fillRect(0, 0, W, H); }
-  if (L.n > 0.01) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(34,44,118,${L.n * 0.8})`; c.fillRect(0, 0, W, H); }
+  if (L.n > 0.01) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(78,92,158,${L.n * 0.62})`; c.fillRect(0, 0, W, H); }
   // luzes: janelas da casa, estufas e cooperativa
   c.globalCompositeOperation = 'lighter';
   const luz = (x, y, r, a, cor) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${cor},${a})`); g.addColorStop(1, `rgba(${cor},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
