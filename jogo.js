@@ -237,8 +237,8 @@ let canteiroSel = -1;
 function abreSementes(i) {
   canteiroSel = i; const nv = nivel();
   $('listaSementes').innerHTML = (i < 0 ? `<p class="dica"><b>${[...Array(S.qtdCanteiros).keys()].some(k => estadoCanteiro(k).vazio) ? 'Plantar em todos os canteiros vazios.' : 'Escolha a semente do botão Plantar.'}</b></p>` : '') + E.SEMENTES.map(s => {
-    const cst = custoSemente(s), ok = nv >= s.nivel, pode = ok && S.saldo >= cst;
-    return `<button class="item ${pode ? 'pode' : ''}" data-s="${s.id}" ${pode ? '' : 'disabled'}><canvas data-ic="${s.id}"></canvas><span><span class="nome">${s.nome}${s.id === S.ultSemente ? ' <small class="tag">atual</small>' : ''}</span><span class="sub">${ok ? `${fmtT(s.tempo / velCresc())} · colhe ~${fmt(recompSemente(s))}. ${s.desc}` : `Libera no nível ${s.nivel}`}</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span></button>`;
+    const cst = custoSemente(s), ok = nv >= s.nivel, pode = ok && S.saldo >= cst, falta = ok && !pode ? ` <b class="falta">Faltam ${fmt(cst - S.saldo)} moedas.</b>` : '';
+    return `<button class="item ${pode ? 'pode' : ''}" data-s="${s.id}" ${ok ? '' : 'disabled'}><canvas data-ic="${s.id}"></canvas><span><span class="nome">${s.nome}${s.id === S.ultSemente ? ' <small class="tag">atual</small>' : ''}</span><span class="sub">${ok ? `${fmtT(s.tempo / velCresc())} · colhe ~${fmt(recompSemente(s))}. ${s.desc}${falta}` : `Libera no nível ${s.nivel}`}</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span></button>`;
   }).join('');
   $('listaSementes').querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic, !!k.dataset.sil));
   $('dlgSemente').showModal();
@@ -248,7 +248,7 @@ $('listaSementes').addEventListener('click', ev => {
   const sid = b.dataset.s; let n = 0;
   if (canteiroSel >= 0) n = plantar(canteiroSel, sid) ? 1 : 0;
   else for (let i = 0; i < S.qtdCanteiros; i++) if (estadoCanteiro(i).vazio && plantar(i, sid)) n++;
-  S.ultSemente = sid; if (n) som('planta'); else if (canteiroSel < 0) aviso(`${semente(sid).nome} escolhido para Plantar`);
+  S.ultSemente = sid; if (n) som('planta'); else if (S.saldo < custoSemente(semente(sid))) aviso(`${semente(sid).nome} escolhido. Planta quando juntar ${fmt(custoSemente(semente(sid)))} moedas.`); else if (canteiroSel < 0) aviso(`${semente(sid).nome} escolhido para Plantar`);
   $('dlgSemente').close(); contadores();
 });
 
@@ -453,7 +453,10 @@ function desenhaLista() {
 function ceu() { const el = document.getElementById('ceu'); if (!el) return; const u = (Date.now() / 1000 % CICLO) / CICLO; const noiteJa = u >= .66 && u < .92; el.classList.toggle('noite', noiteJa);
   const falta = Math.round(((noiteJa ? .92 : (u < .66 ? .66 : 1.66)) - u) * CICLO); const mm = Math.floor(falta / 60) + ':' + String(falta % 60).padStart(2, '0');
   const txt = noiteJa ? `Noite · vaga-lumes · dia em ${mm}` : `Noite em ${mm}`; if (el.lastChild.textContent !== txt) el.lastChild.textContent = txt; }
-function contadores() { ceu();
+const anunciadas = new Set();
+function anunciaSementes() { const v = vistas(), nv = nivel(); for (const x of E.SEMENTES) if (x.id !== 'rabanete' && nv >= x.nivel && !v.includes(x.id) && x.id !== S.ultSemente && !anunciadas.has(x.id)) { anunciadas.add(x.id); avisoLongo(`${x.nome} liberado! Toque no ⇄ do botão Plantar para trocar.`); } }
+function avisoLongo(txt) { const d = document.createElement('div'); d.className = 'aviso longo'; d.textContent = txt; document.body.appendChild(d); setTimeout(() => d.remove(), 6000); }
+function contadores() { ceu(); anunciaSementes();
   const n = melhoriasDisponiveis().filter(m => S.saldo >= m.custo).length;
   $('contMelh').textContent = n ? `(${n})` : '';
   const podeProd = E.PRODUTORES.some(p => S.saldo >= custoProd(p, 1) && (S.possui[p.id] > 0 || S.totalVida >= p.custo * 0.4 || p.id === 'pintinho'));
@@ -540,11 +543,20 @@ function carregar(dados) {
   S = Object.assign(base, salvo, { possui: Object.assign(base.possui, salvo.possui), gratis: Object.assign(base.gratis, salvo.gratis) });
   S.buffs = S.buffs.filter(b => b.fim > Date.now());
   const fora = (Date.now() - (S.salvoEm || Date.now())) / 1000;
-  if (fora > 60) {
-    const o = offline(), seg = Math.min(fora, o.horas * 3600), v = porSegSemBuff() * seg * o.fracao;
-    const prontosFora = [...Array(S.qtdCanteiros).keys()].filter(i => estadoCanteiro(i).pronto).length;
-    if (v > 0 || prontosFora) { ganhar(v); $('txtVolta').innerHTML = `<div class="volta-ganho"><img class="pxi" src="img/moeda.png" alt=""><b>+${fmt(v)}</b></div><p>Você ficou fora ${fmtT(fora)}. Os bichos trabalharam ${fmtT(seg)} a ${Math.round(o.fracao * 100)}% da força.</p>` + (prontosFora ? `<p class="volta-cant"><img class="pxi" src="img/i_cesto.png" alt=""> <b>${prontosFora} canteiro${prontosFora > 1 ? 's' : ''}</b> pronto${prontosFora > 1 ? 's' : ''} para colher!</p>` : ''); setTimeout(() => $('dlgVolta').showModal(), 300); }
-  }
+  if (fora > 60) voltaDeFora(fora, 300);
+}
+// ganho fora do jogo: produção por segundo × tempo contado (até o limite) × força
+function voltaDeFora(fora, espera = 0) {
+  const o = offline(), seg = Math.min(fora, o.horas * 3600), ps = porSegSemBuff(), v = ps * seg * o.fracao;
+  const prontosFora = [...Array(S.qtdCanteiros).keys()].filter(i => estadoCanteiro(i).pronto).length;
+  if (!(v > 0 || prontosFora)) return;
+  ganhar(v);
+  $('txtVolta').innerHTML = `<div class="volta-ganho"><img class="pxi" src="img/moeda.png" alt=""><b>+${fmt(v)}</b></div>`
+    + `<p>Você ficou fora <b>${fmtT(fora)}</b>${fora > seg ? ` (contamos ${fmtT(seg)}, o limite)` : ''}.</p>`
+    + `<p class="volta-conta">${fmt(ps)} por segundo × ${fmtT(seg)} × ${Math.round(o.fracao * 100)}% da força</p>`
+    + `<p class="dica">Fora do jogo os bichos rendem ${Math.round(o.fracao * 100)}% por até ${o.horas} h. Galhos da Árvore do Sítio aumentam a força e o limite.</p>`
+    + (prontosFora ? `<p class="volta-cant"><img class="pxi" src="img/i_cesto.png" alt=""> <b>${prontosFora} canteiro${prontosFora > 1 ? 's' : ''}</b> pronto${prontosFora > 1 ? 's' : ''} para colher!</p>` : '');
+  setTimeout(() => { if (!$('dlgVolta').open) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); $('dlgVolta').showModal(); } }, espera);
 }
 setInterval(salvar, 10000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) salvar(); });
@@ -558,8 +570,9 @@ function atualizaTopo() {
 }
 let ult = Date.now(), acum = 0, pop = 0;
 function logica() { // relógio real: segue em segundo plano
-  const t = Date.now(), dt = Math.min(3600, (t - ult) / 1000); ult = t;
-  ganhar(porSeg() * dt);
+  const t = Date.now(), pulo = (t - ult) / 1000; ult = t;
+  if (pulo > 60) { voltaDeFora(pulo); salvar(); return; }
+  const dt = pulo; ganhar(porSeg() * dt);
   if (S.buffs.some(b => b.fim <= t)) S.buffs = S.buffs.filter(b => b.fim > t);
   if (t > proxJoaninha && !document.hidden && !joaninha) { soltaJoaninha(); agendaJoaninha(); }
   acum += dt; pop += dt;
