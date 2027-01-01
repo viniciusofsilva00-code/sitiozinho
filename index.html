@@ -321,6 +321,28 @@ body.obras .bt-semente{display:none}
 .saber.comprado .custo{color:#1f5a10}
 .grande.todas{display:block;width:calc(100% - 8px);margin:0 4px 10px}
 .trilha{padding:6px 6px 10px}
+
+/* ===== Régua de posicionamento =====
+   Todo botão fixo fica a pelo menos 8px (contando contorno e sombra) de qualquer outro.
+   Conferido por testes/regua.spec.js em 360, 390 e 1400 px de largura. */
+:root{--topo:env(safe-area-inset-top)}
+.hud{gap:14px}
+.bt-semente{top:var(--semente-top,calc(80px + var(--topo)))}
+.ceu{top:calc(80px + var(--topo))}
+.fervor{top:calc(108px + var(--topo))}
+.buffs{top:calc(140px + var(--topo))}
+.zoom{top:calc(80px + var(--topo));gap:14px}
+.extras{top:calc(226px + var(--topo));gap:14px}
+dialog>.cab,dialog>.abas{flex-shrink:0}
+body.obras .zoom{top:var(--obras-top,calc(112px + var(--topo)))}
+.barra-obras .txt-curto{display:none}
+@media (max-width:560px){.barra-obras .txt-longo{display:none}.barra-obras .txt-curto{display:inline;flex:1;font-size:14px;line-height:1.15}.barra-obras .grande{padding-left:12px;padding-right:12px}}
+#btDesfazer{min-width:48px;padding-left:10px;padding-right:10px;font-size:22px}
+#avisos{position:fixed;left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:7;pointer-events:none;width:calc(100vw - 150px);max-width:440px}
+#avisos .aviso{position:relative;left:auto;top:auto!important;transform:none;animation-name:avisoP;white-space:normal;text-align:center;max-width:100%;width:auto}
+@keyframes avisoP{0%{transform:translateY(-14px);opacity:0}12%,80%{transform:none;opacity:1}100%{opacity:0}}
+body.obras #avisos{top:calc(120px + var(--topo))}
+@media (max-width:430px){.hud{gap:12px}.barra{gap:10px}.bt-semente{padding:3px}.bt-semente .rot{display:none}.bt-semente.novo .grao::after{content:"!";position:absolute;top:-6px;right:-6px;width:16px;height:16px;display:grid;place-items:center;border-radius:50%;background:#e8402a;color:#fff;font:800 11px/1 "Baloo 2",sans-serif}}
 </style>
 </head>
 <body>
@@ -352,7 +374,7 @@ body.obras .bt-semente{display:none}
  <button class="ibtn" id="btMenu" aria-label="Menu da fazenda"><svg><use href="#s-menu"/></svg></button>
 </header>
 <button class="bt-semente" id="btTroca" aria-label="Trocar a semente do Plantar tudo" title="Trocar semente" hidden><span class="grao"><img class="pxi" src="img/i_semente2.png" alt=""><img class="pxi sem-atual" id="icTroca" src="img/rabanete.png" alt=""></span><span class="rot">Semente</span></button>
-<div class="barra-obras" id="barraObras" hidden><span>Arraste qualquer construção, cercado ou enfeite. Toque num e use Girar para virar.</span><button class="grande sec" id="btGirar" disabled>↻ Girar</button><button class="grande" id="btObrasOk">Pronto</button></div>
+<div class="barra-obras" id="barraObras" hidden><span class="txt-longo">Arraste qualquer construção, cercado ou enfeite. Toque num e use Girar para virar.</span><span class="txt-curto">Arraste para mover</span><button class="grande sec" id="btDesfazer" disabled aria-label="Desfazer a última mudança" title="Desfazer">↶</button><button class="grande sec" id="btGirar" disabled>↻ Girar</button><button class="grande" id="btObrasOk">Pronto</button></div>
 <div class="radio" hidden><span id="radio"></span></div>
 <div class="fervor vazio" title="Embalo: toque rápido"><i id="fervor"></i></div>
 <div class="ceu" id="ceu" aria-hidden="true"><i id="ceuIc"></i><span id="ceuTx"></span></div>
@@ -458,9 +480,9 @@ body.obras .bt-semente{display:none}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=32"></script>
-<script src="arvore.js?v=32"></script>
-<script src="desenho.js?v=32"></script>
-<script src="jogo.js?v=32"></script>
+<script src="economia.js?v=33"></script>
+<script src="arvore.js?v=33"></script>
+<script src="desenho.js?v=33"></script>
+<script src="jogo.js?v=33"></script>
 </body>
 </html>
