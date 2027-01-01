@@ -122,6 +122,14 @@
   G.push({ id: 'po_cedo', nome: 'Pomar precoce', custo: 40, req: ['fru1'], ef: 'Cada espécie de fruta se libera 3 níveis de pomar antes.', ramo: 'pomar' });
   G.push({ id: 'po_enxerto', nome: 'Enxerto forte', custo: 60, req: ['lib_enxertia'], ef: 'Frutas mutantes pegam 50% mais na estufa.', fx: [{ k: 'cruzafruta', m: 1.5 }], ramo: 'pomar' });
   G.push({ id: 'po_cesto', nome: 'Cesto de feira', custo: 150, req: ['fru2'], ef: 'O que não cabe no paiol vai para a feira por 80% do preço, em vez de 50%.', ramo: 'pomar' });
+  // pesca: lago, varas, iscas, peixes graúdos e o Pescador
+  G.push({ id: 'lib_pesca', nome: 'Lago de pesca', custo: 4, req: ['raiz'], ef: 'Libera o Lago de pesca (na Loja, aba Enfeites): toque nele e fisgue na hora certa.', ramo: 'pesca', lib: true });
+  [0.25, 0.25, 0.3].forEach((d, t) => G.push({ id: `pe_vara${t + 1}`, nome: `Vara boa ${ROMANO[t]}`, custo: Math.round(6 * Math.pow(8, t)), req: [t ? `pe_vara${t}` : 'lib_pesca'], ef: `Mais ${String(d).replace('.', ',')} s para fisgar quando o peixe morde.`, ramo: 'pesca' }));
+  [1.5, 1.6, 1.8, 2].forEach((m, t) => G.push({ id: `pe_grau${t + 1}`, nome: `Peixe graúdo ${ROMANO[t]}`, custo: Math.round(10 * Math.pow(8, t)), req: [t ? `pe_grau${t}` : 'lib_pesca'], ef: `Peixes valem x${String(m).replace('.', ',')}.`, fx: [{ k: 'peixe', m }], ramo: 'pesca' }));
+  G.push({ id: 'pe_sorte', nome: 'Sorte de pescador', custo: 80, req: ['pe_vara1'], ef: 'Peixes raros aparecem mais.', ramo: 'pesca' });
+  G.push({ id: 'pe_isca', nome: 'Isca farta', custo: 120, req: ['pe_grau1'], ef: 'A isca tem 30% de chance de não ser gasta.', ramo: 'pesca' });
+  G.push({ id: 'pe_ligeiro', nome: 'Pescador ligeiro', custo: 300, req: ['pe_sorte'], ef: 'O Pescador pesca 2× mais rápido.', ramo: 'pesca' });
+  G.push({ id: 'pe_rede', nome: 'Rede de arrasto', custo: 2000, req: ['pe_ligeiro', 'pe_grau2'], ef: 'Cada peixe fisgado tem 25% de chance de vir em dobro.', ramo: 'pesca' });
   const ramo = id => /^(raiz|tronco|forquilha|copa|ninho|flor)$/.test(id) ? 'base' : /^c\d/.test(id) ? 'fama' : id[0];
   G.forEach(g => { g.ramo = g.ramo || ramo(g.id); });
   const RAMOS = [
@@ -140,6 +148,7 @@
     { id: 'coop', nome: 'Cooperativas', desc: 'Juntam dois ramos e multiplicam tudo.', ic: 'cooperativa' },
     { id: 'esp', nome: 'Especiais', desc: 'Funcionários especiais e automações.', ic: 'i_func' },
     { id: 'pomar', nome: 'Pomar', desc: 'Frutas, espécies e enxertos.', ic: 'fr_laranja' },
+    { id: 'pesca', nome: 'Pesca', desc: 'Lago, varas, iscas e peixes.', ic: 'i_pesca' },
   ];
   // caminhos: o centro é plantio e produção; 8 ramificações saem dele (cima, diagonais, lados e baixo)
   const CAMINHOS = [

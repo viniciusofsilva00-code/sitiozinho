@@ -17,7 +17,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
-[hidden]{display:none!important}.alm-mapa{position:relative;margin:4px auto 6px}.alm-mapa svg{position:absolute;inset:0}.alm-anel{fill:none;stroke:#d9c49a;stroke-width:2;stroke-dasharray:4 5}.alm-raio{stroke-width:5;stroke-linecap:round;opacity:.35}.alm-raio.ok{opacity:1}.alm-pt{fill:#fffaf0;stroke:var(--cr);stroke-width:2.5}.alm-pt.ok{fill:var(--cr)}
+[hidden]{display:none!important}.lago-cena{position:relative;height:190px;margin:6px 0 10px;border-radius:16px;border:4px solid #6b4423;background:radial-gradient(ellipse at 50% 40%,#6fc3e8,#2f7fb8 70%,#235f8c);overflow:hidden}
+.lago-cena .onda{position:absolute;left:50%;top:52%;width:60px;height:18px;margin:-9px 0 0 -30px;border:2px solid rgba(255,255,255,.55);border-radius:50%;animation:onda 2.4s infinite ease-out}.lago-cena .o2{animation-delay:1.2s}
+@keyframes onda{from{transform:scale(.4);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.boia{position:absolute;left:50%;top:50%;width:22px;height:30px;margin:-15px 0 0 -11px;border-radius:50% 50% 45% 45%;background:linear-gradient(#e33 0 50%,#fff 50%);border:2px solid #3b2412;transition:transform .12s}
+.boia i{position:absolute;left:50%;top:-40px;width:1px;height:40px;background:rgba(255,255,255,.7)}.boia.parada{opacity:.35}.boia.espera{animation:balanca 1.1s infinite ease-in-out}.boia.mordeu{transform:translateY(14px) scale(.85);animation:treme .12s infinite}
+@keyframes balanca{50%{transform:translateY(3px)}}@keyframes treme{50%{transform:translate(2px,15px) scale(.85)}}
+#pescaMsg{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font:800 16px "Baloo 2",sans-serif;color:#fff;text-shadow:0 2px 0 #1b3b55}
+.iscas{display:flex;gap:6px;justify-content:center;margin-bottom:10px}.isca{display:flex;flex-direction:column;align-items:center;min-width:86px;min-height:56px;padding:4px;border:3px solid #6b4423;border-radius:10px;background:#fffaf0;font:700 11px Nunito,sans-serif;color:#3b2412}.isca canvas{width:30px;height:30px}.isca .sem{font:800 20px sans-serif;line-height:30px}.isca.at{background:#eef7e2;border-color:#4c9a2a;box-shadow:0 0 0 2px #9be26a}.isca:disabled{opacity:.5}
+#btPescar{display:block;width:100%;min-height:58px;font-size:20px}#btPescar.puxa{background:#ffcf3a;animation:pulsa .3s infinite}
+.alm-mapa{position:relative;margin:4px auto 6px}.alm-mapa svg{position:absolute;inset:0}.alm-anel{fill:none;stroke:#d9c49a;stroke-width:2;stroke-dasharray:4 5}.alm-raio{stroke-width:5;stroke-linecap:round;opacity:.35}.alm-raio.ok{opacity:1}.alm-pt{fill:#fffaf0;stroke:var(--cr);stroke-width:2.5}.alm-pt.ok{fill:var(--cr)}
 .alm-ponta,.alm-centro{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;padding:0;min-width:64px;min-height:48px;font:800 11px Nunito,sans-serif;color:#3b2412;cursor:pointer}
 .alm-ponta-ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fffaf0;border:3px solid var(--cr);box-shadow:0 3px 0 rgba(0,0,0,.25)}.alm-ponta-ic img{width:30px;height:30px}.alm-ponta small,.alm-centro small{font-weight:700;color:#6b4423}
 .alm-ponta.tem .alm-ponta-ic{box-shadow:0 0 0 3px #9be26a,0 3px 0 rgba(0,0,0,.25);animation:pulsa 1.4s infinite}.alm-ponta.embreve{opacity:.55}
@@ -547,6 +556,7 @@ body.obras #avisos{top:calc(120px + var(--topo))}
  <div class="linha"><button class="grande" id="btCarregarSave">Carregar</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <div class="convite" id="convite" hidden><img src="img/app-192.png" alt=""><span><b>Jogue como app</b><small>Tela cheia e sem internet</small></span><button id="btConvite">Instalar</button><button class="x" id="btConviteX" aria-label="Agora não">✕</button></div>
 
+<dialog id="dlgPesca"><div class="cab"><h2>Lago de pesca</h2><form method="dialog"><button class="ibtn" aria-label="Fechar">✕</button></form></div><div class="corpo"><div class="lago-cena"><i class="onda o1"></i><i class="onda o2"></i><div class="boia parada" id="boia"><i></i></div><p id="pescaMsg">Escolha a isca e lance a linha.</p></div><div class="iscas" id="iscas"></div><button class="grande" id="btPescar">Lançar a linha</button><p class="dica" id="pescaInfo"></p></div></dialog>
 <dialog id="dlgFunc"><div class="cab"><h2>Funcionários e máquinas</h2><form method="dialog"><button class="ibtn" aria-label="Fechar">✕</button></form></div><div class="corpo" id="listaFunc"></div></dialog>
 <dialog id="dlgPaiol">
  <div class="cab"><h2>Paiol</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
@@ -575,9 +585,9 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=65"></script>
-<script src="arvore.js?v=65"></script>
-<script src="desenho.js?v=65"></script>
-<script src="jogo.js?v=65"></script>
+<script src="economia.js?v=67"></script>
+<script src="arvore.js?v=67"></script>
+<script src="desenho.js?v=67"></script>
+<script src="jogo.js?v=67"></script>
 </body>
 </html>
