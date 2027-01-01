@@ -18,6 +18,22 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
 [hidden]{display:none!important}
+.item.cheio{border-color:#e0a030;background:#fff6dc}
+.item.cheio .sub{color:#7a4a10;white-space:normal;-webkit-line-clamp:unset;display:block;overflow:visible}
+.evol-bt{margin-top:6px;display:inline-flex;align-items:center;gap:4px;font:inherit;font-weight:800;font-size:13px;padding:6px 10px;border-radius:8px;border:2px solid #3b2412;background:#c9c0a8;color:#3b2412;cursor:pointer}
+.evol-bt.pode{background:#6cc24a;color:#fff;text-shadow:0 1px 0 #2d5a12}
+.qtd-txt{font-size:12px;color:#b06a10}
+.estrelas{color:#e3a400;font-size:13px;letter-spacing:1px}
+.evol-par{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 10px}
+.evol-par figure{margin:0;text-align:center;font-size:13px;line-height:1.35}
+.evol-par canvas{width:104px;height:104px;image-rendering:pixelated;background:#e9f5d8;border:2px solid #3b2412;border-radius:10px}
+.evol-par .prox canvas{background:#fff3c2;border-color:#e3a400;box-shadow:0 0 0 3px #ffe07a}
+.evol-par figcaption{color:#5a3a1a;margin-top:4px}
+.evol-seta{font-size:28px;color:#4a9a2a;animation:evseta 1s infinite ease-in-out}
+@keyframes evseta{50%{transform:translateX(5px)}}
+.evol-ganhos{margin:0 0 10px;padding-left:20px;font-size:15px}
+#contEvol:not(:empty){background:#e23;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
+
 :root{color-scheme:light;--madeira:#c98a4b;--madeira2:#7a4a22;--creme:#fff6e3;--ink:#3b2412;--ouro:#ffc631;--verde:#4caf2b;--verde2:#2f7d18}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#2f7d18;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overscroll-behavior:none}
@@ -255,6 +271,13 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
 .bt.chama{animation:chama 1.4s ease-in-out infinite}@keyframes chama{0%,70%,100%{transform:none}80%{transform:translateY(-5px)}90%{transform:translateY(0)}}
 .buff .bc{display:none;font-family:"Baloo 2";font-weight:800}
 @media (max-width:430px){.buff .bn{display:none}.buff .bc{display:inline}.buff{font-size:13px;padding:2px 8px}}
+.bt-semente{position:fixed;left:10px;top:calc(58px + env(safe-area-inset-top));display:flex;align-items:center;gap:4px;padding:3px 10px 3px 3px;background:var(--perg,#fff8e6);border:3px solid var(--madeira2,#7a4a22);border-radius:99px;font:800 13px/1 "Baloo 2",Nunito,sans-serif;color:#3b2412;cursor:pointer;box-shadow:0 3px 0 #0003;z-index:5}
+.bt-semente .grao{position:relative;width:34px;height:34px;display:grid;place-items:center;background:#f3e2b8;border-radius:50%;border:2px solid #3b2412}
+.bt-semente .grao img{width:28px;height:28px}
+.bt-semente .sem-atual{position:absolute;right:-8px;bottom:-6px;width:20px!important;height:20px!important;background:#fff;border-radius:50%;border:2px solid #3b2412}
+.bt-semente.novo{background:#ffc631;animation:brilho 1.2s infinite}
+.bt-semente.novo .rot::after{content:"!";display:inline-grid;place-items:center;margin-left:4px;width:16px;height:16px;border-radius:50%;background:#e23;color:#fff;font-size:11px;vertical-align:1px}
+body.obras .bt-semente{display:none}
 .troca.novo{background:#ffc631;animation:brilho 1.2s infinite}
 .bt{height:60px}.bt.loja{height:68px}
 @media (max-width:430px){.xp{width:38px}.nivel{padding:2px 8px 2px 2px}.moedas{padding:2px 8px;flex:1;max-width:190px}.moedas b{font-size:22px}.moedas small{font-size:11px}.hud{gap:4px;padding-left:6px;padding-right:6px}.bt{min-width:0;flex:1;max-width:96px;font-size:12px}.barra{gap:6px}}
@@ -328,7 +351,8 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
  <button class="ibtn" id="btSom" aria-label="Ligar ou desligar o som"><svg><use href="#s-som"/></svg></button>
  <button class="ibtn" id="btMenu" aria-label="Menu da fazenda"><svg><use href="#s-menu"/></svg></button>
 </header>
-<div class="barra-obras" id="barraObras" hidden><span>Obras: arraste cercados, construções e enfeites. Verde = cabe, vermelho = não cabe.</span><button class="grande" id="btObrasOk">Pronto</button></div>
+<button class="bt-semente" id="btTroca" aria-label="Trocar a semente do Plantar tudo" title="Trocar semente" hidden><span class="grao"><img class="pxi" src="img/i_semente2.png" alt=""><img class="pxi sem-atual" id="icTroca" src="img/rabanete.png" alt=""></span><span class="rot">Semente</span></button>
+<div class="barra-obras" id="barraObras" hidden><span>Arraste qualquer construção, cercado ou enfeite. Toque num e use Girar para virar.</span><button class="grande sec" id="btGirar" disabled>↻ Girar</button><button class="grande" id="btObrasOk">Pronto</button></div>
 <div class="radio" hidden><span id="radio"></span></div>
 <div class="fervor vazio" title="Embalo: toque rápido"><i id="fervor"></i></div>
 <div class="ceu" id="ceu" aria-hidden="true"><i id="ceuIc"></i><span id="ceuTx"></span></div>
@@ -339,14 +363,14 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
 <nav class="barra">
  <button class="bt" id="btColher"><img class="pxi " src="img/i_cesto.png" alt="">Colher tudo<span class="cont" id="contProntos" hidden></span></button>
  <button class="bt loja" id="btLoja"><img class="pxi " src="img/i_loja.png" alt="">Loja<span class="cont" id="contLoja" hidden></span></button>
- <button class="bt" id="btPlantar"><img class="pxi" id="icPlantar" src="img/rabanete.png" alt=""><span id="txtPlantar">Plantar tudo</span><span class="troca" id="btTroca" role="button" tabindex="0" aria-label="Trocar semente" title="Trocar semente">Trocar semente</span></button>
+ <button class="bt" id="btPlantar"><img class="pxi" id="icPlantar" src="img/rabanete.png" alt=""><span id="txtPlantar">Plantar tudo</span></button>
  <button class="bt" id="btArvore"><img class="pxi " src="img/i_arvore.png" alt="">Almanaque</button>
 </nav>
 <div class="dica-ini" id="dicaIni">Toque nos canteiros e na casa para ganhar moedas. Compre bichos na Loja!</div>
 
 <dialog id="dlgLoja">
  <div class="cab"><h2>Loja</h2><button class="ibtn" data-fecha aria-label="Fechar">✕</button></div>
- <div class="abas" role="tablist"><button role="tab" aria-selected="true" data-aba="prod">Bichos</button><button role="tab" aria-selected="false" data-aba="cant">Canteiros</button><button role="tab" aria-selected="false" data-aba="melh">Melhorias <span id="contMelh"></span></button><button role="tab" aria-selected="false" data-aba="deco">Enfeites</button></div>
+ <div class="abas" role="tablist"><button role="tab" aria-selected="true" data-aba="prod">Bichos</button><button role="tab" aria-selected="false" data-aba="cant">Canteiros</button><button role="tab" aria-selected="false" data-aba="melh">Melhorias <span id="contMelh"></span></button><button role="tab" aria-selected="false" data-aba="evol">Evoluir <span id="contEvol"></span></button><button role="tab" aria-selected="false" data-aba="deco">Enfeites</button></div>
  <div class="corpo"><div class="lote" id="lote"><button aria-pressed="true" data-n="1">x1</button><button aria-pressed="false" data-n="10">x10</button></div><div class="lista" id="lista"></div></div>
 </dialog>
 
@@ -427,15 +451,16 @@ dialog[open]{animation:abre .18s ease-out}@keyframes abre{from{transform:scale(.
  <div class="cab"><h2>Quer um desafio?</h2></div>
  <div class="corpo"><p class="dica">Uma safra com regra difícil. Chegue na meta e ganhe +25% de produção para sempre; a regra acaba assim que vencer.</p><div class="lista" id="listaDesafios"></div></div>
 </dialog>
+<dialog id="dlgEvol" class="dlg-evol"><div class="cab"><h2 id="evolTitulo"></h2></div><div class="corpo"><div id="evolCorpo"></div><div class="linha"><button class="grande" id="btEvoluir"></button><button class="grande sec" data-fecha>Agora não</button></div></div></dialog>
 <dialog id="dlgCarta" class="dlg-carta"><div class="papel"><p class="carta-txt" id="cartaTxt"></p><p class="carta-num" id="cartaNum"></p><form method="dialog"><button class="grande">Guardar a carta</button></form></div></dialog>
 <dialog id="dlgPresente"><div class="cab"><h2>Presente do dia</h2></div><div class="corpo"><div id="txtPresente"></div><div class="linha"><button class="grande" id="btPresente">Pegar presente</button></div></div></dialog>
 <dialog id="dlgTipo"><div class="cab"><h2>Que sítio vai ser?</h2></div><div class="corpo"><p class="dica">Cada safra pode ter uma especialidade. Você escolhe de novo a cada virada de safra.</p><div class="lista" id="listaTipos"></div></div></dialog>
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="economia.js?v=29"></script>
-<script src="arvore.js?v=29"></script>
-<script src="desenho.js?v=29"></script>
-<script src="jogo.js?v=29"></script>
+<script src="economia.js?v=32"></script>
+<script src="arvore.js?v=32"></script>
+<script src="desenho.js?v=32"></script>
+<script src="jogo.js?v=32"></script>
 </body>
 </html>
