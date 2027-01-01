@@ -61,7 +61,7 @@
   ].map(([id, nome, efeito, custo, tipo, valor, req]) => ({ id, nome, efeito, custo, tipo, valor, req }));
 
   // Canteiros (camada Mini Fazenda): arar mais canteiros custa cada vez mais.
-  const CANTEIRO = { inicial: 4, max: 100000, custo: 40, cresc: 1.32, cresc2: 1.16 }; // depois de 64 canteiros a roça segue crescendo, com preço subindo mais devagar
+  const CANTEIRO = { inicial: 1, max: 100000, custo: 40, cresc: 1.32, cresc2: 1.16 }; // depois de 64 canteiros a roça segue crescendo, com preço subindo mais devagar
   // Sementes com tempo real. Recompensa por canteiro = max(mínimo, produção/s × recompSeg).
   // Com muitos canteiros, colher tudo rende algumas vezes a produção: jogar ativo rende mais que esperar.
   const SEMENTES = [
