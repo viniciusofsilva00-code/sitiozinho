@@ -1,4 +1,4 @@
-// Almanaque do Sítio: saberes permanentes comprados com crioulas, só na virada de safra.
+// Almanaque do Sítio: saberes permanentes comprados com sementes de ouro, só na virada de safra.
 // ramo = seção do Almanaque; req = saberes que precisam estar comprados. (x,y antigos ficam por compatibilidade.)
 (function (raiz) {
   const G = [
@@ -7,7 +7,7 @@
     { id: 'tronco', nome: 'Tronco grosso', custo: 5, req: ['raiz'], x: 50, y: 78, ef: 'Produção +25%.' },
     { id: 'forquilha', nome: 'Forquilha', custo: 25, req: ['tronco'], x: 50, y: 62, ef: 'Produção +50%.' },
     { id: 'copa', nome: 'Copa cheia', custo: 250, req: ['forquilha'], x: 50, y: 40, ef: 'Produção x2.' },
-    { id: 'ninho', nome: 'Ninho de sabiá', custo: 2500, req: ['copa'], x: 50, y: 22, ef: 'Cada crioula vale +3% (em vez de +2%).' },
+    { id: 'ninho', nome: 'Ninho de sabiá', custo: 2500, req: ['copa'], x: 50, y: 22, ef: 'Cada semente de ouro vale +1,5% (em vez de +1%).' },
     { id: 'flor', nome: 'Ipê florido', custo: 25000, req: ['ninho'], x: 50, y: 7, ef: 'Produção x3. Na virada de safra, +10% de sementes.' },
     // mãos (toque) — galho baixo esquerdo
     { id: 'm1', nome: 'Mão de herança', custo: 2, req: ['raiz'], x: 34, y: 86, ef: 'Toque x2, para sempre.' },
@@ -97,7 +97,7 @@
   COOP.forEach((req, i) => G.push({ id: `coop${i + 1}`, nome: `Cooperativa regional ${ROMANO[i] || i + 1}`, custo: Math.round(50 * Math.pow(8, i)), req: i ? [...req, `coop${i}`] : req, ef: `Produção de tudo x${i < 5 ? 2 : 3}.`, fx: [{ k: 'prod', m: i < 5 ? 2 : 3 }], ramo: 'coop' }));
   // toque, colheita, sementes e descontos
   [['to', 'Calo na mão', 'toque', 'Toque', [2, 2, 3, 3, 5, 10], 'm1', 5], ['co', 'Cesto largo', 'colheita', 'Colheitas', [1.5, 2, 2, 3, 5, 10], 't1', 5],
-   ['se', 'Sementeira', 'sem', 'Crioulas na virada', [1.1, 1.15, 1.2, 1.25, 1.5], 'ninho', 3000], ['de', 'Barganha', 'bicho', 'Bichos e construções', [0.95, 0.9, 0.9, 0.85, 0.8], 'f1', 10]]
+   ['se', 'Sementeira', 'sem', 'Sementes de ouro na virada', [1.1, 1.15, 1.2, 1.25, 1.5], 'ninho', 3000], ['de', 'Barganha', 'bicho', 'Bichos e construções', [0.95, 0.9, 0.9, 0.85, 0.8], 'f1', 10]]
     .forEach(([pre, nome, k, txt, ms, base, c0]) => ms.forEach((m, t) => {
       G.push({ id: `${pre}${t + 1}`, nome: `${nome} ${ROMANO[t]}`, custo: Math.round(c0 * Math.pow(9, t)), req: [t ? `${pre}${t}` : base], ef: m < 1 ? `${txt} custam ${Math.round((1 - m) * 100)}% menos.` : `${txt} rendem x${String(m).replace('.', ',')}.`, fx: [{ k, m }], ramo: k === 'toque' ? 'm' : k === 'colheita' ? 't' : k === 'sem' ? 'base' : 'f' });
     }));
@@ -166,10 +166,9 @@
     { id: 'w', seta: '←', nome: 'Lavoura e mutações', curto: 'Lavoura', desc: 'Plantas mais fortes e cruzamento de plantas.', ramos: ['lavoura'], ic: 'abobora' },
     { id: 'nw', seta: '↖', nome: 'Paiol e cozinha', curto: 'Cozinha', desc: 'Paiol maior, vendas e a Cozinha da vó.', ramos: ['f'], ic: 'i_paiol' },
   ];
-  // equilíbrio (jan/2027): a primeira virada quebrava o jogo. Saberes custam 3x e cada multiplicador vale metade do ganho (x2 vira x1,5; x10 vira x5,5)
+  // equilíbrio (jan/2027): a primeira virada quebrava o jogo. Sementes de ouro ficaram raras (1 trilhão compra 1 saber) e cada multiplicador vale metade do ganho (x2 vira x1,5; x10 vira x5,5)
   const vm = m => String(Math.round(m * 1000) / 1000).replace('.', ',');
   for (const g of G) {
-    g.custo = Math.ceil(g.custo * 3);
     for (const f of g.fx || []) if (f.m > 1) {
       const m2 = Math.min(6, Math.round((1 + (f.m - 1) / 2) * 1000) / 1000);
       if (g.ef) g.ef = g.ef.split('x' + vm(f.m)).join('x' + vm(m2)).split('+' + Math.round((f.m - 1) * 100) + '%').join('+' + Math.round((m2 - 1) * 100) + '%');

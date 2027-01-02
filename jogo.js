@@ -37,7 +37,7 @@ function estadoNovo() {
     qtdCanteiros: E.CANTEIRO.inicial, canteiros: [], ultSemente: 'rabanete',
     buffs: [], som: true, salvoEm: Date.now(), inicio: Date.now(), dicaVista: false,
     enc: null, encFeitas: 0, encProx: Date.now() + 30000, tipo: null, albumP: [], albumS: [], tiposJoaninha: [], liberados: [], vibra: true, ambiente: true, cartas: [], zonas: {}, decos: [], construido: { casa: true }, mutantes: [], plantaXp: {}, terreno: 0,
-    libMigrado: true, equil1: true, func: {}, funcRoca: {}, espPausa: {}, especiePomar: 'fr_laranja', frutasMut: [], albumF: [], ciclo: {}, maquinas: {}, paiol: {}, sacola: {}, nivelPaiol: 0, cruzas: [], vagasCruza: 0, cruzaFalhas: {}, atravessador: false, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0, evol: {}, itemPos: {}, girada: {}, vira: {},
+    libMigrado: true, equil2: true, func: {}, funcRoca: {}, espPausa: {}, especiePomar: 'fr_laranja', frutasMut: [], albumF: [], ciclo: {}, maquinas: {}, paiol: {}, sacola: {}, nivelPaiol: 0, cruzas: [], vagasCruza: 0, cruzaFalhas: {}, atravessador: false, albumR: [], receitas: 0, caminhao: null, viagens: 0, chuvaProx: Date.now() + 5 * 60000, chuvas: 0, desafio: null, desafiosFeitos: [], medalhas: 0, herancas: 0, baseHeranca: 0, evol: {}, itemPos: {}, girada: {}, vira: {},
   };
 }
 let S = estadoNovo();
@@ -839,24 +839,24 @@ $('lote').addEventListener('click', ev => { const b = ev.target.closest('[data-n
 // ---------- menu, renascimento e árvore ----------
 const ganhoRenascer = () => Math.max(0, Math.floor((E.nivelPrestigio(S.totalVida - (S.baseHeranca || 0)) * multMedalhas() - S.sementes) * (tem('flor') ? 1.1 : 1) * fxArv('sem')));
 function abreMenu() {
-  const st = [['Produção', fmt(porSegSemBuff()) + '/s'], ['Por toque', fmt(valorToque())], ['Nesta safra', fmt(S.totalSafra)], ['Na vida toda', fmt(S.totalVida)], ['Toques', fmt(S.toques)], ['Colheitas', fmt(S.colheitas)], ['Joaninhas', S.joaninhas], ['Viradas de safra', S.renascimentos], ['Crioulas', S.sementes + ' (+' + Math.round(S.sementes * bonusSemente() * 100) + '%)']];
+  const st = [['Produção', fmt(porSegSemBuff()) + '/s'], ['Por toque', fmt(valorToque())], ['Nesta safra', fmt(S.totalSafra)], ['Na vida toda', fmt(S.totalVida)], ['Toques', fmt(S.toques)], ['Colheitas', fmt(S.colheitas)], ['Joaninhas', S.joaninhas], ['Viradas de safra', S.renascimentos], ['Sementes de ouro', S.sementes + ' (+' + Math.round(S.sementes * bonusSemente() * 100) + '%)']];
   $('estat').innerHTML = '<div class="stats">' + st.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('') + '</div>';
   $('album').innerHTML = htmlAlbum();
   $('contFitas').textContent = `(${S.fitas.length}/${FITAS.length})`;
   $('fitas').onclick = ev => { const f = ev.target.closest('.fita'); if (f) $('fitaNome').textContent = f.getAttribute('aria-label'); };
   $('fitas').innerHTML = FITAS.map(f => `<div class="fita ${S.fitas.includes(f.id) ? '' : 'nao'}" title="${f.nome}" role="img" aria-label="${f.nome}${S.fitas.includes(f.id) ? '' : ' (ainda não)'}"><img class="pxi fita-ic" src="img/${iconeFita(f.id)}.png" alt=""><img class="pxi fita-laco" src="img/i_fita.png" alt=""></div>`).join('');
   const g = ganhoRenascer();
-  $('txtPrest').innerHTML = `Virar a safra zera moedas, bichos, construções, melhorias e canteiros. Ficam as fitas, o Almanaque do Sítio e você ganha <b>${g} crioula${g === 1 ? '' : 's'}</b>: cada uma dá +${Math.round(bonusSemente() * 100)}% de produção para sempre e compra galhos na árvore. ` + (g < 1 ? `A próxima semente vem com ${fmt(Math.pow(S.sementes + 1, 3) * E.PRESTIGIO_DIV)} juntadas na vida.` : '');
+  $('txtPrest').innerHTML = `Virar a safra zera moedas, bichos, construções, melhorias e canteiros. Ficam as fitas, o Almanaque do Sítio e você ganha <b>${g} semente${g === 1 ? '' : 's'} de ouro</b>: cada uma dá +${Math.round(bonusSemente() * 100)}% de produção para sempre e compra galhos na árvore. ` + (g < 1 ? `A próxima semente vem com ${fmt(Math.pow(S.sementes + 1, 3) * E.PRESTIGIO_DIV)} juntadas na vida.` : '');
   $('txtDesafios').innerHTML = S.renascimentos ? DESAFIOS.map(d => `<div class="desafio ${S.desafiosFeitos.includes(d.id) ? 'feito' : ''}"><b>${d.nome}</b>${S.desafio === d.id ? ' <small class="tag">em andamento</small>' : S.desafiosFeitos.includes(d.id) ? ' <small class="tag">vencido</small>' : ''}<br><small>${d.regra} Meta: ${fmt(d.meta)} numa safra.</small></div>`).join('') + `<p class="dica">Cada desafio vencido dá +${BONUS_DESAFIO * 100}% de produção para sempre (${S.desafiosFeitos.length}/${DESAFIOS.length}). Você escolhe um na virada de safra.</p>` : '<p class="dica">Liberam depois da primeira virada de safra.</p>';
   $('txtHeranca').innerHTML = textoHeranca(); $('btHeranca').hidden = ganhoHeranca() < 1;
-  $('btPrest').textContent = g >= 1 ? `Virar a safra (+${fmt(g)} crioulas)` : 'Virar a safra (ainda sem crioulas)'; $('btPrest').classList.toggle('apagado', g < 1);
+  $('btPrest').textContent = g >= 1 ? `Virar a safra (+${fmt(g)} sementes de ouro)` : 'Virar a safra (ainda sem sementes de ouro)'; $('btPrest').classList.toggle('apagado', g < 1);
   opcoes(); $('dlgMenu').showModal();
 }
 $('btMenu').onclick = abreMenu;
 $('btPrest').onclick = () => {
   const g = ganhoRenascer();
-  if (g < 1) { aviso('Ainda não dá: junte mais moedas para ganhar a primeira crioula.'); som('erro'); return; }
-  confirma('Virar a safra?', `Você começa uma safra nova com ${S.sementes + g} crioulas (+${Math.round((S.sementes + g) * bonusSemente() * 100)}% de produção) e pode aprender saberes no Almanaque do Sítio.`, () => { S.sementes += g; S.sementesLivres += g; S.renascimentos++; $('dlgMenu').close(); abreArvore(true); });
+  if (g < 1) { aviso('Ainda não dá: junte mais moedas para ganhar a primeira semente de ouro.'); som('erro'); return; }
+  confirma('Virar a safra?', `Você começa uma safra nova com ${S.sementes + g} sementes de ouro (+${Math.round((S.sementes + g) * bonusSemente() * 100)}% de produção) e pode aprender saberes no Almanaque do Sítio.`, () => { S.sementes += g; S.sementesLivres += g; S.renascimentos++; $('dlgMenu').close(); abreArvore(true); });
 };
 let modoRenascer = false;
 // ---------- Almanaque do Sítio: um livro com uma página por ramo; só abre na virada de safra ----------
@@ -939,7 +939,7 @@ function desenhaMapa() {
   pg.classList.add('mapa');
   pg.innerHTML = `<div class="alm-vp" id="almVp"><div class="alm-mundo" id="almMundo" style="width:${L.W}px;height:${L.H}px"><svg width="${L.W}" height="${L.H}" aria-hidden="true">${svg}</svg>${placas}${nos}</div>
     <div class="alm-zoom"><button type="button" data-z="menos" aria-label="Afastar">−</button><span id="almZoomTxt"></span><button type="button" data-z="mais" aria-label="Aproximar">+</button><button type="button" data-z="tudo">Ver tudo</button><button type="button" data-z="meio">Meio</button></div>
-    <p class="alm-dica">${modoRenascer === 'refaz' ? 'Almanaque reequilibrado: suas crioulas voltaram. Aprenda os saberes de novo.' : modoRenascer ? 'Safra virada! Arraste para explorar a árvore e toque num saber.' : 'Saberes só podem ser aprendidos na virada de safra.'} Pinça ou +/− para zoom.</p></div>`;
+    <p class="alm-dica">${modoRenascer === 'refaz' ? 'Almanaque reequilibrado: suas sementes de ouro voltaram. Aprenda os saberes de novo.' : modoRenascer ? 'Safra virada! Arraste para explorar a árvore e toque num saber.' : 'Saberes só podem ser aprendidos na virada de safra.'} Pinça ou +/− para zoom.</p></div>`;
   pg.querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic, !!k.dataset.sil));
   if (!vpPronto) { vpPronto = true; vpZ = 0.7; requestAnimationFrame(() => centraEm(0, 0, false)); } else aplicaVp(false);
 }
@@ -971,7 +971,7 @@ function painelGalho() {
   if (st === 'oculto') { pn.innerHTML = `<button type="button" class="alm-x" data-fecha-painel aria-label="Fechar">✕</button><p><b>Saber escondido.</b> Aprenda o saber de cima para descobrir.</p>`; return; }
   const reqs = g.req.map(x => `<li class="${tem(x) ? 'sim' : 'nao'}">${tem(x) ? '✓' : '✗'} ${A.porId[x].nome}${A.porId[x].ramo !== g.ramo ? ` <small>(${A.RAMOS.find(y => y.id === A.porId[x].ramo).nome})</small>` : ''}</li>`).join('');
   pn.innerHTML = `<button type="button" class="alm-x" data-fecha-painel aria-label="Fechar">✕</button><div class="alm-pn-cab" style="--cr:${COR_RAMO[g.ramo]}">${ic.c ? `<canvas data-ic="${ic.c}"></canvas>` : `<img class="pxi" src="img/${ic.i}.png" alt="">`}<div><b>${g.nome}</b><small>${R ? R.nome : ''}</small></div></div><p class="alm-ef">${g.ef}</p>${reqs ? `<ul class="alm-reqs">${reqs}</ul>` : ''}`
-    + (st === 'comprado' ? '<p class="alm-ja">Já é seu, para sempre.</p>' : `<button type="button" class="grande alm-comprar" id="btGalho" ${pode ? '' : 'disabled'}>${!modoRenascer ? 'Só na virada de safra' : st === 'trancado' ? 'Aprenda os de cima antes' : pode ? `Aprender · <img class="pxi mini" src="img/i_semente.png" alt=""> ${fmt(g.custo)}` : `Faltam ${fmt(g.custo - S.sementesLivres)} crioulas`}</button>`);
+    + (st === 'comprado' ? '<p class="alm-ja">Já é seu, para sempre.</p>' : `<button type="button" class="grande alm-comprar" id="btGalho" ${pode ? '' : 'disabled'}>${!modoRenascer ? 'Só na virada de safra' : st === 'trancado' ? 'Aprenda os de cima antes' : pode ? `Aprender · <img class="pxi mini" src="img/i_semente.png" alt=""> ${fmt(g.custo)}` : `Faltam ${fmt(g.custo - S.sementesLivres)} sementes de ouro`}</button>`);
   pn.querySelectorAll('canvas[data-ic]').forEach(k => icone(k, k.dataset.ic));
 }
 function aprenderGalho(id) { const g = A.porId[id]; if (!modoRenascer || estadoGalho(g) !== 'pode') return false;
@@ -987,7 +987,7 @@ $('almPainel').addEventListener('click', ev => { if (ev.target.closest('[data-fe
 $('btRecomecar').onclick = () => { const r = modoRenascer; if (!r) { $('dlgArvore').close(); return; }
   if (r === 'refaz') { modoRenascer = false; S.refazAlm = false; $('dlgArvore').close(); salvar(); return; }
   const faltam = A.GALHOS.filter(g => estadoGalho(g) === 'pode').length, vai = () => { $('dlgArvore').close(); recomecarSafra(); };
-  if (faltam) confirma('Começar a safra?', `Ainda dá para aprender ${faltam} saber${faltam === 1 ? '' : 'es'}. As crioulas que sobrarem ficam guardadas para a próxima virada.`, vai); else vai(); };
+  if (faltam) confirma('Começar a safra?', `Ainda dá para aprender ${faltam} saber${faltam === 1 ? '' : 'es'}. As sementes de ouro que sobrarem ficam guardadas para a próxima virada.`, vai); else vai(); };
 $('btFechaArv').onclick = () => $('dlgArvore').close();
 $('dlgArvore').addEventListener('cancel', ev => { if (modoRenascer) ev.preventDefault(); });
 
@@ -1016,8 +1016,8 @@ function carregar(dados) {
   S = Object.assign(base, salvo, { possui: Object.assign(base.possui, salvo.possui), gratis: Object.assign(base.gratis, salvo.gratis) });
   S.terreno = Math.max(0, Math.min(TERRENO_MAX, Math.floor(+S.terreno || 0))); // saves de antes do limite travavam ao abrir
   if (S.heroi && S.heroi !== 'fazendeira' && S.heroi !== 'fazendeiro') S.heroi = null;
-  // equilíbrio de jan/2027: recalcula as crioulas pela conta nova, devolve todas e deixa reaprender os saberes sem virar a safra
-  if (!salvo.equil1) { if ((S.arvore || []).length || S.sementes > 0) { S.sementes = Math.floor(E.nivelPrestigio(S.totalVida - (S.baseHeranca || 0)) * multMedalhas()); S.sementesLivres = S.sementes; S.arvore = []; S.refazAlm = true; } S.equil1 = true; }
+  // equilíbrio de jan/2027: recalcula as sementes de ouro pela conta nova, devolve todas e deixa reaprender os saberes sem virar a safra
+  if (!salvo.equil2) { if ((S.arvore || []).length || S.sementes > 0) { S.sementes = Math.floor(E.nivelPrestigio(S.totalVida - (S.baseHeranca || 0)) * multMedalhas()); S.sementesLivres = S.sementes; S.arvore = []; S.refazAlm = true; } S.equil2 = true; }
   if (salvo.despensa && !salvo.paiol) S.paiol = Object.assign({}, salvo.despensa); delete S.despensa; S.paiol = S.paiol || {}; S.sacola = S.sacola || {}; S.cruzas = S.cruzas || []; S.cruzaFalhas = S.cruzaFalhas || {};
   S.buffs = S.buffs.filter(b => b.fim > Date.now()); if (!salvo.construido) S.construido = null; garanteConstr(); garanteCanteiros(); garanteDentro();
   if (!salvo.libMigrado) { const lib = new Set(S.arvore); if ((S.mutantes || []).length || temCruzador()) lib.add('lib_cruza'); if ((S.liberados || []).includes('cozinha') || S.receitas > 0) lib.add('lib_cozinha');
@@ -1090,7 +1090,7 @@ function quadro(t) {
 
 window.claude?.hot?.snapshot?.(() => (salvar(), S));
 function saveDemo() { const agora = Date.now(), ev = { galinheiro: 6, chiqueiro: 6, curral: 5, pomar: 5, apiario: 4, estufas: 4, moinhos: 3, celeiro: 2 };
-  return Object.assign(estadoNovo(), { v: 2, saldo: 5e10, totalSafra: 8e12, totalVida: 3e15, toques: 6000, colheitas: 900, joaninhas: 40, renascimentos: 3, sementes: 250, sementesLivres: 0, dicaVista: true, introVista: true, dividaPaga: true, heroi: 'fazendeira', nomeHeroi: 'Rosa', salvoEm: agora, terreno: 3,
+  return Object.assign(estadoNovo(), { v: 2, saldo: 5e10, totalSafra: 8e12, totalVida: 3e15, toques: 6000, colheitas: 900, joaninhas: 40, renascimentos: 3, sementes: 3, sementesLivres: 0, dicaVista: true, introVista: true, dividaPaga: true, heroi: 'fazendeira', nomeHeroi: 'Rosa', salvoEm: agora, terreno: 3,
     possui: Object.assign(estadoNovo().possui, { pintinho: 70, galinha: 70, porco: 70, vaca: 60, pomar: 60, colmeia: 50, estufa: 50, moinho: 40, trator: 30, cooperativa: 30 }),
     construido: { casa: true, galinheiro: true, chiqueiro: true, curral: true, pomar: true, apiario: true, estufas: true, moinhos: true, celeiro: true }, evol: ev, func: { galinheiro: 3, chiqueiro: 2, curral: 2, pomar: 1, apiario: 1, estufas: 1 }, maquinas: { plantadeira: true, colheitadeira: true }, ciclo: { moinhos: 999, celeiro: 999 },
     melhorias: ['luva', 'chapeu', 'calo', 'botina', 'cesto', 'enxada', 'mutirao', 'regador', 'adubo:rabanete:1', 'adubo:rabanete:2', 'adubo:milho:1'],
@@ -1106,7 +1106,7 @@ function iniciar(d) {
   if (S.qtdCanteiros === 1 && S.rocaPos && S.rocaPos[0] && (S.rocaPos[0][0] !== INICIO_ROCA[0] || S.rocaPos[0][1] !== INICIO_ROCA[1])) { const v = S.rocaPos[0]; S.rocaPos[0] = null; const [x, y] = proximaCasa(); if (Math.hypot(x - INICIO_ROCA[0], y - INICIO_ROCA[1]) < Math.hypot(v[0] - INICIO_ROCA[0], v[1] - INICIO_ROCA[1])) S.rocaPos[0] = [x, y]; else S.rocaPos[0] = v; cantVer++; }
   // a motivação, numa carta curta, só no começo do jogo
   if (!S.heroi) setTimeout(() => abreHeroi(), 900);
-  else if (S.refazAlm) setTimeout(() => { abreArvore('refaz'); avisoLongo('O Almanaque foi reequilibrado: suas crioulas voltaram. Aprenda os saberes de novo.'); }, 900);
+  else if (S.refazAlm) setTimeout(() => { abreArvore('refaz'); avisoLongo('O Almanaque foi reequilibrado: suas sementes de ouro voltaram. Aprenda os saberes de novo.'); }, 900);
   else if (!S.introVista && S.totalVida < 50) { S.introVista = true; setTimeout(() => { $('cartaTxt').textContent = saudacao() + ', o Vô Bento te deixou este sítio… e uma dívida de 1 milhão de moedas no banco da cidade. Plante, crie bicho e faça a fazenda render antes que o banco bata na porteira!'; $('cartaNum').textContent = 'Carta do banco · meta: 1 milhão'; $('dlgCarta').showModal(); }, 900); }
   ult = Date.now(); setInterval(logica, 100); requestAnimationFrame(quadro); setTimeout(presenteDoDia, 2500);
 }
@@ -1291,12 +1291,12 @@ function abaMenu(t) { document.querySelectorAll('[data-mt]').forEach(b => b.setA
 document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => abaMenu(b.dataset.mt));
 $('btVirada').onclick = () => { abaMenu('safra'); abreMenu(); setTimeout(() => $('txtPrest').scrollIntoView({ block: 'center' }), 60); };
 // botões da Cozinha e da Feira: mostram quando há algo pronto
-// quanto falta para a próxima crioula (indicador da virada de safra)
+// quanto falta para a próxima semente de ouro (indicador da virada de safra)
 function progressoVirada() { const g = ganhoRenascer(), mm = multMedalhas(), base = S.baseHeranca || 0, k = n => E.totalDoNivel(n / mm) + base;
   const a = k(S.sementes + g), b = k(S.sementes + g + 1); return { g, pct: Math.max(0, Math.min(1, (S.totalVida - a) / (b - a))) }; }
 function botoesExtras() {
   { const v = progressoVirada(), mostra = v.g >= 1 || S.renascimentos > 0 || S.totalVida >= E.PRESTIGIO_DIV * 0.05; $('btVirada').hidden = !mostra;
-    if (mostra) { $('btVirada').classList.toggle('alerta', v.g >= 1); $('txtVirada').textContent = v.g >= 1 ? `+${fmt(v.g)} prontas` : `Crioula ${Math.floor(v.pct * 100)}%`; $('barVirada').style.width = (v.pct * 100).toFixed(1) + '%'; $('btVirada').title = 'Crioulas para a virada de safra'; } }
+    if (mostra) { $('btVirada').classList.toggle('alerta', v.g >= 1); $('txtVirada').textContent = v.g >= 1 ? `+${fmt(v.g)} prontas` : `Próxima ${Math.floor(v.pct * 100)}%`; $('barVirada').style.width = (v.pct * 100).toFixed(1) + '%'; $('btVirada').title = 'Sementes de ouro para a virada de safra'; } }
   const k = S.caminhao, volta = k && Date.now() >= k.volta;
   $('btFeira').classList.toggle('alerta', !k || volta); $('txtFeira').textContent = !k ? 'Feira' : volta ? 'Voltou!' : fmtT((k.volta - Date.now()) / 1000);
   $('btCozinha').classList.toggle('alerta', receitaPronta());
@@ -1371,12 +1371,12 @@ const ganhoHeranca = () => S.sementes >= MIN_HERANCA ? Math.floor(Math.cbrt(S.se
 function multMedalhas() { return 1 + (S.medalhas || 0); }
 function passaHeranca() {
   const g = ganhoHeranca(); if (g < 1) return;
-  confirma('Passar o sítio para os netos?', `Zera a safra, as crioulas e o Almanaque. Você ganha ${g} medalha${g === 1 ? '' : 's'} da família: produção x${1 + S.medalhas + g} e crioulas rendem x${1 + S.medalhas + g} a cada virada de safra, para sempre.`, () => {
+  confirma('Passar o sítio para os netos?', `Zera a safra, as sementes de ouro e o Almanaque. Você ganha ${g} medalha${g === 1 ? '' : 's'} da família: produção x${1 + S.medalhas + g} e sementes de ouro rendem x${1 + S.medalhas + g} a cada virada de safra, para sempre.`, () => {
     S.medalhas += g; S.herancas = (S.herancas || 0) + 1; S.baseHeranca = S.totalVida; S.sementes = 0; S.sementesLivres = 0; S.arvore = []; $('dlgMenu').close(); recomecarSafra(); avisoLongo(`Os netos assumiram o sítio! ${S.medalhas} medalha${S.medalhas === 1 ? '' : 's'} da família.`); });
 }
 $('btHeranca').onclick = passaHeranca;
 function textoHeranca() { const g = ganhoHeranca();
-  return (S.medalhas ? `Você tem <b>${S.medalhas} medalha${S.medalhas === 1 ? '' : 's'} da família</b> (produção x${multMedalhas()}). ` : '') + (g ? `Passar o sítio agora dá <b>${g} medalha${g === 1 ? '' : 's'}</b>.` : `Libera com ${MIN_HERANCA} crioulas (você tem ${S.sementes}). Zera sementes e Árvore, mas cada medalha multiplica tudo.`); }
+  return (S.medalhas ? `Você tem <b>${S.medalhas} medalha${S.medalhas === 1 ? '' : 's'} da família</b> (produção x${multMedalhas()}). ` : '') + (g ? `Passar o sítio agora dá <b>${g} medalha${g === 1 ? '' : 's'}</b>.` : `Libera com ${MIN_HERANCA} sementes de ouro (você tem ${S.sementes}). Zera sementes e Árvore, mas cada medalha multiplica tudo.`); }
 
 
 // ---------- Rádio do Sítio (como o noticiário do Cookie Clicker): frases que mudam com o progresso ----------
@@ -1439,7 +1439,7 @@ const CARTAS = [
   { id: 'c4', dica: 'Pegue muitos vaga-lumes numa noite só.', txt: 'Sua vó dizia que os vaga-lumes são as sementes que ainda não nasceram, procurando um canteiro.' },
   { id: 'c5', dica: 'Bata na porta de casa com vontade. Muitas vezes.', txt: 'Quando a casa era só um quarto, a gente jantava na varanda que ainda não existia. Sonhar também é plantar.' },
   { id: 'c6', dica: 'Veja a joaninha dourada.', txt: 'A joaninha dourada apareceu no dia em que você nasceu. Desde então, toda safra boa começa com ela.' },
-  { id: 'c7', dica: 'Vire a safra pela primeira vez.', txt: 'Toda roça um dia volta a ser terra. O que fica é a semente que você guardou. Guarde as crioulas.' },
+  { id: 'c7', dica: 'Vire a safra pela primeira vez.', txt: 'Toda roça um dia volta a ser terra. O que fica é a semente que você guardou. Guarde as sementes de ouro.' },
   { id: 'c8', dica: 'Encha o pasto: 60 bichos ou mais.', txt: 'Sessenta bichos! Seu bisavô tinha uma vaca e um sonho. A vaca chamava Estrela. O sonho é você.' },
   { id: 'c9', dica: 'Pegue 15 frutas numa chuva só.', txt: 'A chuva de frutas vem do pé de manga que plantei no morro. Ele ainda está lá, em algum lugar da mata.' },
   { id: 'c10', dica: 'Alguém senta no banco para ver o pôr do sol.', txt: 'Neste banco pedi sua vó em casamento. Ela disse: só se você plantar um ipê. Plantei sete.' },
@@ -1904,7 +1904,7 @@ function abreFunc() {
       + (n < PESC_K.length ? `<button class="mini-bt func-bt" data-pesc="1" ${lg && S.saldo >= cst ? '' : 'disabled'}>${!lg ? 'Construa o lago' : n ? 'Melhorar' : 'Contratar'}<br><small>${fmt(cst)}</small></button>` : '') + '</div>'; }
   h += '<h3 class="func-tit">Especiais <small>(liberados no Almanaque do Sítio)</small></h3>';
   for (const id in FUNC_ESP) { const F = FUNC_ESP[id], lib = espLiberado(id), g = A.porId[F.saber], pausa = !!(S.espPausa && S.espPausa[id]);
-    h += `<div class="func-card${lib && !pausa ? ' tem' : ''}${lib ? '' : ' apagado'}"><img class="pxi func-rosto" src="img/${F.fic}.png" alt="" ${lib ? '' : 'style="filter:brightness(0);opacity:.35"'}><div class="func-txt"><b>${lib ? F.nome : '???'}</b><small>${lib ? F.ef : `Aprenda "${g.nome}" no Almanaque (${fmt(g.custo)} crioulas).`}</small></div>`
+    h += `<div class="func-card${lib && !pausa ? ' tem' : ''}${lib ? '' : ' apagado'}"><img class="pxi func-rosto" src="img/${F.fic}.png" alt="" ${lib ? '' : 'style="filter:brightness(0);opacity:.35"'}><div class="func-txt"><b>${lib ? F.nome : '???'}</b><small>${lib ? F.ef : `Aprenda "${g.nome}" no Almanaque (${fmt(g.custo)} sementes de ouro).`}</small></div>`
       + (lib ? `<button class="mini-bt func-bt" data-esp="${id}">${pausa ? 'Chamar de volta' : 'Dar folga'}</button>` : '<span class="func-ok">🔒</span>') + '</div>'; }
   h += '<h3 class="func-tit">Máquinas da roça</h3>';
   for (const id in MAQUINAS) { const M = MAQUINAS[id], t = temMaquina(id);
