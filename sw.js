@@ -1,13 +1,13 @@
 // Gerado por scripts/gerar-sw.py. Não edite à mão.
-const CACHE = 'sitiozinho-549db95f61';
+const CACHE = 'sitiozinho-d85c45723f';
 const ARQUIVOS = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'economia.js?v=75',
-  'arvore.js?v=75',
-  'desenho.js?v=75',
-  'jogo.js?v=75',
+  'economia.js?v=76',
+  'arvore.js?v=76',
+  'desenho.js?v=76',
+  'jogo.js?v=76',
   'img/abobora.png',
   'img/abomilho.png',
   'img/abosol.png',
