@@ -13,10 +13,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sitiozinho">
 <meta name="claude:search" content="Jogo incremental de fazenda em visão isométrica no navegador: toque nos bichos, na casa e nos canteiros para ganhar moedas, compre galinhas, porcos, vacas, pés de fruta, estufas e moinhos que aparecem no terreno e produzem sozinhos, e plante sementes que crescem em tempo real. Grama verde viva, canteiros marrons e loja de madeira. Fazendinha de rede social com a dinâmica de um clicker, com renascimento e árvore de melhorias.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<!-- Segurança (PLANO 0.6): nada de fora. Fontes em fontes/ (OFL), scripts só do próprio site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'">
+<link rel="preload" href="fontes/baloo2.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fontes/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* fontes locais (OFL, licenças em fontes/): arquivos variáveis, um por família, subconjunto latino */
+@font-face{font-family:"Baloo 2";font-style:normal;font-weight:400 800;font-display:swap;src:url(fontes/baloo2.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(fontes/nunito.woff2) format("woff2")}
+@font-face{font-family:"Pixelify Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url(fontes/pixelify-sans.woff2) format("woff2")}
 [hidden]{display:none!important}.alm-pagina.mapa{padding:0;overflow:hidden;position:relative;flex:1;min-height:0}
 .alm-vp{position:absolute;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,#f6ead0,#e9d6a8);cursor:grab}
 .alm-mundo{position:absolute;left:0;top:0;transform-origin:0 0}.alm-mundo svg{position:absolute;inset:0;pointer-events:none}
@@ -122,6 +127,9 @@ dialog.almanaque[open]{display:flex;flex-direction:column;animation:none}
 :root{color-scheme:light;--madeira:#c98a4b;--madeira2:#7a4a22;--creme:#fff6e3;--ink:#3b2412;--ouro:#ffc631;--verde:#4caf2b;--verde2:#2f7d18}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#2f7d18;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overscroll-behavior:none}
+/* toque limpo (PLANO 0.7): nada se seleciona nem abre menu/lupa no toque longo; só o código do save e o nome aceitam seleção */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#txtSave,#nomeHeroi{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
 h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0;line-height:1.05}
@@ -599,7 +607,7 @@ body.obras #avisos{top:calc(120px + var(--topo))}
 <dialog id="dlgConfirma"><div class="cab"><h2 id="cfTitulo"></h2></div><div class="corpo"><p id="cfTexto"></p><div class="linha"><button class="grande" id="cfSim">Sim</button><button class="grande sec" data-fecha>Cancelar</button></div></div></dialog>
 <dialog id="dlgVolta"><div class="cab"><h2>Bem-vindo de volta!</h2></div><div class="corpo"><div id="txtVolta"></div><div class="linha"><button class="grande" data-fecha>Bora!</button></div></div></dialog>
 
-<script src="desenho.js?v=77"></script>
-<script type="module" src="src/main.js?v=77"></script>
+<script src="desenho.js?v=78"></script>
+<script type="module" src="src/main.js?v=78"></script>
 </body>
 </html>

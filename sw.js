@@ -1,18 +1,23 @@
 // Gerado por scripts/gerar-sw.py. Não edite à mão.
-const CACHE = 'sitiozinho-74d6ef513b';
+const CACHE = 'sitiozinho-c41336a65e';
 const ARQUIVOS = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'desenho.js?v=77',
-  'src/main.js?v=77',
+  'desenho.js?v=78',
+  'src/main.js?v=78',
   'jogo.js',
   'src/dados/arvore.js',
   'src/dados/economia.js',
   'src/dados/equilibrio.js',
+  'src/estado/migra.js',
+  'src/estado/save.js',
+  'src/estado/valida.js',
   'src/globais.js',
+  'src/regras/acerto.js',
   'src/regras/arvore.js',
   'src/regras/economia.js',
+  'src/tela/esc.js',
   'img/abobora.png',
   'img/abomilho.png',
   'img/abosol.png',
@@ -205,7 +210,10 @@ const ARQUIVOS = [
   'img/torre.png',
   'img/torre2.png',
   'img/trator.png',
-  'img/vaca.png'
+  'img/vaca.png',
+  'fontes/baloo2.woff2',
+  'fontes/nunito.woff2',
+  'fontes/pixelify-sans.woff2'
 ];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sitiozinho-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

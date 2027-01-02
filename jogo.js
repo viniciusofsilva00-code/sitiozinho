@@ -2,6 +2,13 @@
 // Módulo ES (carregado por src/main.js). desenho.js ainda é script comum e deixa window.DES pronto antes.
 import { ECON as E } from './src/regras/economia.js';
 import { ARVORE as A } from './src/regras/arvore.js';
+// save seguro (PLANO 0.6): schema, migração por versão, backups rotativos e escape de HTML
+import { validaSave } from './src/estado/valida.js';
+import { migraSave, VERSAO } from './src/estado/migra.js';
+import { salvaSave, leSave } from './src/estado/save.js';
+import { esc } from './src/tela/esc.js';
+// toque pelo desenho (PLANO 0.7): retângulo do sprite + máscara de alfa, da frente para trás, mínimo de 44 px
+import { acerta, mascaraDe, FOLGA, FOLGA_CEL } from './src/regras/acerto.js';
 // números de equilíbrio (custos, tempos, multiplicadores, tetos): todos em src/dados/equilibrio.js
 import { ADUBO_NIVEL, ADUBO_CUSTO, TEMPO_MIN, PLANTA_NIVEL_MAX, PLANTA_XP_DIV, PLANTA_MULT_NIVEL, MIN_HERANCA, HERANCA_DIV, BONUS_DESAFIO, NIVEL_FAZENDA_BASE, NIVEL_FAZENDA_CRESC, CUSTO_CONSTR, MAX_EVOL, FAIXAS, MULT_NIVEL, BICHOS_POR_NIVEL, NIVEIS_POR_FAIXA, EVOL_CRESC, EVOL_MULT, EVOL_VEICULO, EVOL_VEICULO_CRESC, TERRENO_MAX, TERRENO_CUSTO, TERRENO_CRESC, PAIOL_CAP, PAIOL_CAP_CRESC, PAIOL_CUSTO, PAIOL_CUSTO_CRESC, PAIOL_CUSTO_SEG, PAIOL_CUSTO_SEG_CRESC, ATRAVESSADOR_MIN, ATRAVESSADOR_SEG, PAIS_Q, SEM_MUT, CHANCE_TIER, CRUZA_FALHA, CRUZA_CHANCE_MAX, CRUZA_TEMPO_MULT, CRUZA_TEMPO_MIN, CRUZA_TEMPO_MAX, VAGA_CRUZA_MIN, VAGA_CRUZA_SEG, VAGA_CRUZA_CRESC, FOGAO_SEG, SALADA_SEG, BONUS_DECO, MAX_BONUS_DECO, DECO_CRESC, FUNC_BASE_GALINHEIRO, FUNC_BASE_MULT, ROCA_INTERVALO, ROCA_K, PESC_INT, PESC_K, PESCADOR_BASE } from './src/dados/equilibrio.js';
 {
@@ -29,13 +36,14 @@ const PEIXE_ID = Object.fromEntries(PEIXES.map(x => [x.id, x]));
 const $ = id => document.getElementById(id);
 // ?demo=1: abre um sítio avançado num save separado (não mexe no jogo de quem já joga)
 const DEMO = /[?&]demo=/.test(location.search);
-const CHAVE = DEMO ? 'sitiozinho.demo' : 'sitiozinho.v2';
+const CHAVE = DEMO ? 'sitiozinho.demo' : 'sitiozinho.v2'; // o nome da chave ficou; a versão do save está no campo v
+const BACKUP = DEMO ? 'sitiozinho.demo' : 'sitiozinho.v3'; // backups em BACKUP.a, .b e .c
 const N = 20; // lado do terreno em lotes
 
 // ---------- estado ----------
 function estadoNovo() {
   return {
-    v: 2, saldo: 0, totalSafra: 0, totalVida: 0, toques: 0, colheitas: 0, joaninhas: 0,
+    v: VERSAO, saldo: 0, totalSafra: 0, totalVida: 0, toques: 0, colheitas: 0, joaninhas: 0,
     possui: Object.fromEntries(E.PRODUTORES.map(p => [p.id, 0])),
     gratis: Object.fromEntries(E.PRODUTORES.map(p => [p.id, 0])),
     melhorias: [], fitas: [], arvore: [], sementes: 0, sementesLivres: 0, renascimentos: 0,
@@ -494,7 +502,7 @@ $('listaSementes').addEventListener('click', ev => {
 
 // ---------- buffs ----------
 function addBuff(b) { S.buffs = S.buffs.filter(x => x.id !== b.id); S.buffs.push(b); }
-function desenhaBuffs() { const ag = Date.now(); let h; const ic = { 'sol-g': 'girassol', pamonha: 'milho', 'sol-j': 'joaninha', mutirao: 'joaninha', ouro: 'joaninha', adubo: 'broto', freguesia: 'i_cesto' }; h = S.buffs.map(b => `<span class="buff" title="${b.nome}"><img class="pxi" src="img/${ic[b.id] || 'moeda'}.png" alt=""><span class="bn">${b.nome}</span><span class="bc">${(b.nome.match(/x\d+/) || [''])[0]}</span> · ${fmtT((b.fim - ag) / 1000)}</span>`).join(''); h = cardEncomenda() + h; if ($('buffs')._h !== h) { $('buffs').innerHTML = h; $('buffs')._h = h; } }
+function desenhaBuffs() { const ag = Date.now(); let h; const ic = { 'sol-g': 'girassol', pamonha: 'milho', 'sol-j': 'joaninha', mutirao: 'joaninha', ouro: 'joaninha', adubo: 'broto', freguesia: 'i_cesto' }; h = S.buffs.map(b => `<span class="buff" title="${esc(b.nome)}"><img class="pxi" src="img/${ic[b.id] || 'moeda'}.png" alt=""><span class="bn">${esc(b.nome)}</span><span class="bc">${esc((String(b.nome).match(/x\d+/) || [''])[0])}</span> · ${fmtT((b.fim - ag) / 1000)}</span>`).join(''); h = cardEncomenda() + h; if ($('buffs')._h !== h) { $('buffs').innerHTML = h; $('buffs')._h = h; } }
 
 // ---------- joaninha ----------
 let proxJoaninha = Date.now() + 25000;
@@ -574,7 +582,7 @@ function desenha() {
           const im = lanceCerca(porteira), x = Math.min(pa, qa), y = Math.min(pb, qb);
           c.save(); if (esq) { c.translate(pa + 2 * sc, 0); c.scale(-1, 1); c.drawImage(im, 0, y - 12 * sc, im.width * sc, im.height * sc); } else c.drawImage(im, x - 2 * sc, y - 12 * sc, im.width * sc, im.height * sc); c.restore(); } }); } }
     { const [x, y] = k4[2]; itens.push({ d: x + y, f: () => { const [pa, pb] = proj(x, y), im = lanceCerca('m'); c.drawImage(im, pa - 2 * sc, pb - 12 * sc, im.width * sc, im.height * sc); } }); }
-    if (Z.casinha) { const fx = EVOL[zid] ? faixaEvol(nivelEvol(zid)) : 0, cx2 = B.x0 + Math.min(1.6 + 0.45 * fx, (B.x1 - B.x0) / 2), cy2 = B.y0 + Math.min(1.5 + 0.45 * fx, (B.y1 - B.y0) / 2), sp = EVOL[zid] ? sprEvol(zid) : Z.casinha; itens.push({ d: cx2 + cy2, f: () => { const [px, py] = proj(cx2, cy2); c.fillStyle = 'rgba(122,82,44,.55)'; c.beginPath(); c.ellipse(px, py - 2 * s, (26 + 5 * fx) * s, (13 + 2.5 * fx) * s, 0, 0, Math.PI * 2); c.fill(); somb(px, py, 20); spr(c, sp, px, py, s, (EVOL[zid] ? 1.2 + 0.14 * fx + 0.01 * (nivelEvol(zid) % 7) : 1) * festaEsc(zid), !!(S.girada && S.girada[zid])); alvos.push({ ...cx(sp, px, py, s), tipo: 'casa', x: cx2, y: cy2, zid }); } }); } }
+    if (Z.casinha) { const fx = EVOL[zid] ? faixaEvol(nivelEvol(zid)) : 0, cx2 = B.x0 + Math.min(1.6 + 0.45 * fx, (B.x1 - B.x0) / 2), cy2 = B.y0 + Math.min(1.5 + 0.45 * fx, (B.y1 - B.y0) / 2), sp = EVOL[zid] ? sprEvol(zid) : Z.casinha; itens.push({ d: cx2 + cy2, f: () => { const [px, py] = proj(cx2, cy2); c.fillStyle = 'rgba(122,82,44,.55)'; c.beginPath(); c.ellipse(px, py - 2 * s, (26 + 5 * fx) * s, (13 + 2.5 * fx) * s, 0, 0, Math.PI * 2); c.fill(); somb(px, py, 20); const kc = (EVOL[zid] ? 1.2 + 0.14 * fx + 0.01 * (nivelEvol(zid) % 7) : 1) * festaEsc(zid), gc = !!(S.girada && S.girada[zid]); spr(c, sp, px, py, s, kc, gc); alvos.push({ ...cx(sp, px, py, s), r: DES.retSpr(sp, px, py, s, kc, gc), tipo: 'casa', x: cx2, y: cy2, zid }); } }); } }
   // canteiros
   prontos = 0;
   for (let i = 0; i < S.qtdCanteiros; i++) {
@@ -590,21 +598,21 @@ function desenha() {
   // enfeites fixos: cerejeiras, poço, espantalho
   desenhaDecos(itens, s);
   // casa (sempre)
-  { const [x, y] = itensZona('casa')[0]; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); const fc = faseCasa(); spr(c, fc, px, py, s, 1, viraItem('casa', 0, false)); fumaca(px + 14 * s, py - (fc === 'casa' ? 122 : fc === 'casa2' ? 140 : 160) * s, s); alvos.push({ ...cx(fc, px, py, s, 1, .4), tipo: 'casa', casaPrincipal: true, x, y }); } }); }
+  { const [x, y] = itensZona('casa')[0]; itens.push({ d: x + y, f: () => { const [px, py] = proj(x, y); const fc = faseCasa(); spr(c, fc, px, py, s, 1, viraItem('casa', 0, false)); fumaca(px + 14 * s, py - (fc === 'casa' ? 122 : fc === 'casa2' ? 140 : 160) * s, s); alvos.push({ ...cx(fc, px, py, s, 1, .4), r: DES.retSpr(fc, px, py, s, 1, viraItem('casa', 0, false)), tipo: 'casa', casaPrincipal: true, x, y }); } }); }
   // construções e árvores compradas
-  const lugar = (id, pos, zona) => { const q = Math.min(LIMITE[id], S.possui[id]); for (let i = 0; i < q; i++) { let [x, y] = pos[i] || pos[0]; let vira = zona ? viraItem(zona, i, i % 2 === 1) : i % 2 === 1; if (id === 'trator') { const B = zonaAtiva('celeiro') ? caixaZona('celeiro') : null; if (B) { x = B.x1 + 0.7; y = B.y0 + 0.9 + i * 1.2; } vira = true; } /* estacionados ao lado do celeiro */ itens.push({ d: x + y, f: () => { const [px, py0] = proj(x, y), lv = zona ? levanta('item', zona, i) : 0; if (lv) sombraLevanta(px, py0, s, PE_ITEM[zona] * 14); const py = py0 - lv * s; if (id === 'pomar' || id === 'colmeia' || id === 'trator') somb(px, py, id === 'pomar' ? 16 : 12); const bal = (id === 'pomar' ? 1 + Math.sin(tempo * 1.5 + i) * 0.012 : 1) * (zona ? festaEsc(zona, i) : 1); if (id === 'moinho') desenhaMoinho(px, py, s * festaEsc('moinhos', i), i, vira); else spr(c, (id === 'pomar' || id === 'estufa' || id === 'colmeia' || id === 'cooperativa') ? sprEvol(ZONA_DE[id]) : id, px, py, s, bal, vira); alvos.push({ ...cx(id, px, py, s), tipo: 'prod', id, x, y }); } }); } };
+  const lugar = (id, pos, zona) => { const q = Math.min(LIMITE[id], S.possui[id]); for (let i = 0; i < q; i++) { let [x, y] = pos[i] || pos[0]; let vira = zona ? viraItem(zona, i, i % 2 === 1) : i % 2 === 1; if (id === 'trator') { const B = zonaAtiva('celeiro') ? caixaZona('celeiro') : null; if (B) { x = B.x1 + 0.7; y = B.y0 + 0.9 + i * 1.2; } vira = true; } /* estacionados ao lado do celeiro */ itens.push({ d: x + y, f: () => { const [px, py0] = proj(x, y), lv = zona ? levanta('item', zona, i) : 0; if (lv) sombraLevanta(px, py0, s, PE_ITEM[zona] * 14); const py = py0 - lv * s; if (id === 'pomar' || id === 'colmeia' || id === 'trator') somb(px, py, id === 'pomar' ? 16 : 12); const bal = (id === 'pomar' ? 1 + Math.sin(tempo * 1.5 + i) * 0.012 : 1) * (zona ? festaEsc(zona, i) : 1); const sp = (id === 'pomar' || id === 'estufa' || id === 'colmeia' || id === 'cooperativa') ? sprEvol(ZONA_DE[id]) : id; if (id === 'moinho') desenhaMoinho(px, py, s * festaEsc('moinhos', i), i, vira); else spr(c, sp, px, py, s, bal, vira); alvos.push({ ...cx(id, px, py, s), r: id === 'moinho' ? null : DES.retSpr(sp, px, py, s, bal, vira), tipo: 'prod', id, x, y, zona, i }); } }); } };
   for (const id of ['pomar', 'colmeia', 'estufa', 'moinho', 'cooperativa']) lugar(id, itensZona(ZONA_DE[id]), ZONA_DE[id]);
   lugar('trator', SEDE.trator);
   // muitos bichos: fora da tela não desenha; de longe vai sem sombra e sem toque (fica leve no celular)
   const longe = s < 0.5 && bichos.length > 60;
   for (const b of bichos) if (b.nasce !== -1) { const [qx, qy] = proj(b.x, b.y); if (qx < -40 || qx > W + 40 || qy < -40 || qy > H + 60) continue;
     if (longe) { itens.push({ d: b.x + b.y, f: () => spr(c, b.id, qx, qy, s, 1, b.v < 0) }); continue; }
-    itens.push({ d: b.x + b.y, f: () => { const [px, py] = proj(b.x, b.y); const kn = b.nasce >= 1 ? 1 : 1 + 2.7 * Math.pow(b.nasce - 1, 3) + 1.7 * Math.pow(b.nasce - 1, 2); const pulo = Math.sin(b.pulo * Math.PI) * 14 * s; const passo = Math.abs(Math.sin((tempo + b.fase) * 8)) * (b.espera > 0 ? 0 : 1.5) * s; somb(px, py, { pintinho: 6, galinha: 8, porco: 11, vaca: 14 }[b.id]); spr(c, b.id, px, py - pulo - passo, s, Math.max(0.01, kn), b.v < 0); alvos.push({ ...cx(b.id, px, py - pulo, s, 1, .5), tipo: 'bicho', b }); } }); }
+    itens.push({ d: b.x + b.y, f: () => { const [px, py] = proj(b.x, b.y); const kn = b.nasce >= 1 ? 1 : 1 + 2.7 * Math.pow(b.nasce - 1, 3) + 1.7 * Math.pow(b.nasce - 1, 2); const pulo = Math.sin(b.pulo * Math.PI) * 14 * s; const passo = Math.abs(Math.sin((tempo + b.fase) * 8)) * (b.espera > 0 ? 0 : 1.5) * s; somb(px, py, { pintinho: 6, galinha: 8, porco: 11, vaca: 14 }[b.id]); spr(c, b.id, px, py - pulo - passo, s, Math.max(0.01, kn), b.v < 0); alvos.push({ ...cx(b.id, px, py - pulo, s, 1, .5), r: DES.retSpr(b.id, px, py - pulo - passo, s, Math.max(0.01, kn), b.v < 0), tipo: 'bicho', b }); } }); }
   if (S.heroi && !obras) { const B = caixaZona('casa'), a = [B.x1 + 0.6, (B.y0 + B.y1) / 2 + 0.9], q = (S.rocaPos || [])[0] || INICIO_ROCA, bq = [q[0] - 0.9, q[1] - 0.7];
     const u = (tempo % 28) / 28, k = u < 0.35 ? u / 0.35 : u < 0.5 ? 1 : u < 0.85 ? 1 - (u - 0.5) / 0.35 : 0, anda = u < 0.35 || (u >= 0.5 && u < 0.85), volta = u >= 0.5 && u < 0.85;
     const hx = a[0] + (bq[0] - a[0]) * k, hy = a[1] + (bq[1] - a[1]) * k, dx = (bq[0] - bq[1]) - (a[0] - a[1]), vira = volta ? dx > 0 : dx < 0;
     itens.push({ d: hx + hy, f: () => { const [px, py] = proj(hx, hy), sp = 'h_' + S.heroi, pul = heroiPulo > tempo ? Math.sin((heroiPulo - tempo) / 0.45 * Math.PI) * 12 * s : 0, bob = anda ? Math.abs(Math.sin(tempo * 8)) * 2 * s : 0;
-      c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(px, py, 11 * s, 4.5 * s, 0, 0, 6.283); c.fill(); spr(c, sp, px, py - pul - bob, s, 1, vira); alvos.push({ ...cx(sp, px, py, s), tipo: 'heroi', x: hx, y: hy }); } }); }
+      c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(px, py, 11 * s, 4.5 * s, 0, 0, 6.283); c.fill(); spr(c, sp, px, py - pul - bob, s, 1, vira); alvos.push({ ...cx(sp, px, py, s), r: DES.retSpr(sp, px, py - pul - bob, s, 1, vira), tipo: 'heroi', x: hx, y: hy }); } }); }
   desenhaCaminhao(itens, s);
   itens.sort((a, b) => a.d - b.d); for (const it of itens) it.f();
   desenhaEvolMapa(s);
@@ -716,7 +724,10 @@ function padraoMata() {
 }
 // ---------- toque e arraste ----------
 const toques = new Map(); let arrastou = false, pinca = 0;
-cv.addEventListener('pointerdown', ev => { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} if (obras && toques.size === 0) { const pg = pegaNoMundo(ev.clientX, ev.clientY); if (pg) { arrasto = pg; pg.orig = origemArrasto(pg); som('pega'); vibra(8); moveArrasto(ev.clientX, ev.clientY); pg.ini = pg.pos && pg.pos.join(','); toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, obra: true }); return; } } toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY }); arrastou = false; if (toques.size === 2) { const [a, b] = [...toques.values()]; pinca = Math.hypot(a.x - b.x, a.y - b.y); } });
+// toque limpo (PLANO 0.7): sem menu do toque longo, sem lupa do iOS e sem arrastar as imagens da interface
+cv.addEventListener('contextmenu', ev => ev.preventDefault());
+document.addEventListener('dragstart', ev => { if (ev.target && ev.target.tagName === 'IMG') ev.preventDefault(); });
+cv.addEventListener('pointerdown', ev => { if (ev.pointerType === 'touch') ev.preventDefault(); try { cv.setPointerCapture(ev.pointerId); } catch (e) {} if (obras && toques.size === 0) { desenha(); const pg = pegaNoMundo(ev.clientX, ev.clientY); if (pg) { arrasto = pg; pg.orig = origemArrasto(pg); som('pega'); vibra(8); moveArrasto(ev.clientX, ev.clientY); pg.ini = pg.pos && pg.pos.join(','); toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, obra: true }); return; } } toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY }); arrastou = false; if (toques.size === 2) { const [a, b] = [...toques.values()]; pinca = Math.hypot(a.x - b.x, a.y - b.y); } });
 cv.addEventListener('pointermove', ev => {
   const t = toques.get(ev.pointerId); if (!t) { if (obras && ev.pointerType === 'mouse') cv.style.cursor = pegaNoMundo(ev.clientX, ev.clientY) ? 'grab' : 'default'; return; }
   if (t.obra) { moveArrasto(ev.clientX, ev.clientY); return; }
@@ -729,6 +740,12 @@ const solta = ev => { const t = toques.get(ev.pointerId); toques.delete(ev.point
 cv.addEventListener('pointerup', solta); cv.addEventListener('pointercancel', solta);
 cv.addEventListener('wheel', ev => { ev.preventDefault(); zoomEm(ev.deltaY < 0 ? 1.1 : 1 / 1.1, ev.clientX, ev.clientY); }, { passive: false });
 
+// máscara de alfa de cada sprite, gerada uma vez (a 1/4 do tamanho) no primeiro toque que precisar dela
+const MASCARAS = {};
+function mascaraSpr(n) { if (MASCARAS[n]) return MASCARAS[n]; const im = DES.IMG[n]; if (!im || !im.complete || !im.naturalWidth) return null;
+  try { const k = document.createElement('canvas'); k.width = im.naturalWidth; k.height = im.naturalHeight; const g = k.getContext('2d'); g.drawImage(im, 0, 0); MASCARAS[n] = mascaraDe(g.getImageData(0, 0, k.width, k.height).data, k.width, k.height); } catch (e) { return null; }
+  return MASCARAS[n]; }
+const opcoesAcerto = () => ({ mascara: mascaraSpr, folga: matchMedia('(pointer: coarse)').matches ? FOLGA_CEL : FOLGA });
 // ganho dos toques nos últimos 2 s: entra no "por segundo" do topo enquanto você toca
 let toquesRecentes = [];
 const ganhoToquesPorSeg = () => { const ag = Date.now(); toquesRecentes = toquesRecentes.filter(q => ag - q.t < 2000); return toquesRecentes.length ? toquesRecentes.reduce((a, q) => a + q.v, 0) / 2 : 0; };
@@ -736,7 +753,7 @@ function ganhaToque(wx, wy) { sobeFervor(); const sorte = tem('m7') && Math.rand
 function tocar(x, y) {
   if (modoArar) { const [wx, wy] = telaParaMundo(x, y), tx = Math.floor(wx), ty = Math.floor(wy); if (ararEm(tx, ty)) { atualizaArar(); } else if (!casaLivre(tx, ty)) { som('erro'); aviso('Aí não dá para arar.'); } else { som('erro'); aviso(`Arar custa ${fmt(custoArar())}`); } return; }
   comPrevia(desenha); // garante caixas de toque atualizadas com a câmera atual
-  let alvo = null; for (let i = alvos.length - 1; i >= 0; i--) { const a = alvos[i]; if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1) { alvo = a; break; } }
+  const alvo = acerta(alvos, x, y, opcoesAcerto());
   if (!alvo) return;
   faisca(x, y); vibra(alvo.tipo === 'joaninha' || alvo.tipo === 'fruta' ? 20 : 8);
   if (!S.dicaVista) { S.dicaVista = true; $('dicaIni').hidden = true; }
@@ -1015,11 +1032,18 @@ const iconeSom = () => { $('btSom').innerHTML = `<svg><use href="#s-${S.som ? 's
 $('btSom').onclick = () => { S.som = !S.som; iconeSom(); if (S.som) som('compra'); };
 
 // ---------- salvar / carregar / offline ----------
-function salvar() { if (window.importandoSave) return; S.salvoEm = Date.now(); try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} }
+function salvar() { if (window.importandoSave) return; S.salvoEm = Date.now(); try { salvaSave(localStorage, CHAVE, JSON.stringify(S), Date.now(), BACKUP); } catch (e) {} }
+// ids que o schema do save confere (valida.js); o resto é checado pelo formato
+const conhecidosSave = () => ({ produtores: E.PRODUTORES.map(p => p.id), saberes: Object.keys(A.porId), sementes: E.SEMENTES.map(x => x.id), frutas: FRUTAS.map(f => f.id), zonas: Object.keys(ZONAS), decos: Object.keys(DECO), tipos: Object.keys(TIPOS), desafios: DESAFIOS.map(d => d.id), enc: Object.keys(ENC) });
+let avisosSave = [];
 function carregar(dados) {
-  let salvo = dados && dados.v === 2 ? dados : null;
-  if (!salvo) { try { salvo = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch (e) {} }
+  let salvo = dados && dados.v >= 2 ? dados : null, origem = 'principal';
+  if (!salvo) { const l = leSave(localStorage, CHAVE, BACKUP); if (l) { salvo = l.dados; origem = l.origem; } }
   if (!salvo) return;
+  // migra para a versão atual e confere o schema: o que estiver fora do normal é corrigido e avisado, nunca descartado inteiro
+  const val = validaSave(migraSave(salvo), conhecidosSave()); salvo = val.save; avisosSave = val.avisos;
+  if (avisosSave.length) { console.warn('Save corrigido:', avisosSave); setTimeout(() => avisoLongo(`O save tinha ${avisosSave.length} valor${avisosSave.length > 1 ? 'es' : ''} fora do normal e foi corrigido.`), 1200); }
+  if (origem !== 'principal') setTimeout(() => avisoLongo('O save estava com defeito: abrimos a cópia de segurança mais recente.'), 1500);
   const base = estadoNovo();
   S = Object.assign(base, salvo, { possui: Object.assign(base.possui, salvo.possui), gratis: Object.assign(base.gratis, salvo.gratis) });
   S.terreno = Math.max(0, Math.min(TERRENO_MAX, Math.floor(+S.terreno || 0))); // saves de antes do limite travavam ao abrir
@@ -1107,7 +1131,7 @@ function saveDemo() { const agora = Date.now(), ev = { galinheiro: 6, chiqueiro:
     plantaXp: { rabanete: 900, milho: 400, abobora: 150, girassol: 40, jabuticaba: 12, milhanete: 20 }, albumS: ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba', 'milhanete', 'abomilho'],
     decos: [...decosPadrao(), { t: 'cruzador', x: 9, y: 17 }], libMigrado: true, liberados: LIBERA.map(l => l.id), ultSemente: 'milho', presenteDia: hoje() }); }
 function iniciar(d) {
-  if (DEMO && !localStorage.getItem(CHAVE) && !(d && d.v === 2)) d = saveDemo();
+  if (DEMO && !localStorage.getItem(CHAVE) && !(d && d.v >= 2)) d = saveDemo();
   carregar(d); tamanho(); centraliza(); montaBichos(); iconeSom(); atualizaTopo();
   if (S.dicaVista) $('dicaIni').hidden = true;
   // jogo antigo que ainda tem só o primeiro canteiro (no lugar velho, atrás): leva para o meio da fazenda
@@ -1154,7 +1178,7 @@ function iniciar(d) {
     try {
       if (!t.startsWith(PREFIXO)) throw 0;
       const json = decodeURIComponent(escape(atob(t.slice(PREFIXO.length)))); const d = JSON.parse(json);
-      if (!d || d.v !== 2 || typeof d.saldo !== 'number') throw 0;
+      if (!d || typeof d !== 'object' || !(d.v >= 2) || typeof d.saldo !== 'number') throw 0; // o resto o carregar() confere ao abrir (valida.js)
       window.importandoSave = true; localStorage.setItem(CHAVE, json); location.reload();
     } catch (e) { $('saveErro').textContent = 'Código inválido. Copie de novo no outro aparelho, inteiro.'; }
   };
@@ -1190,7 +1214,7 @@ function checaEncomenda() {
   } else if (ag > e.fim) { S.enc = null; S.encProx = ag + 60000; aviso('A encomenda venceu. Outra chega em 1 min.'); }
 }
 function cardEncomenda() { const e = S.enc; if (!e) return ''; const feito = Math.min(e.alvo, ENC[e.tipo].val() - e.base), pct = Math.round(feito / e.alvo * 100);
-  return `<span class="buff enc"><img class="pxi" src="img/i_cesto.png" alt=""><span><b>Encomenda:</b> ${ENC[e.tipo].txt(e.alvo)} <small>· ${e.tipo === 'ganhar' ? pct + '%' : feito + '/' + e.alvo} · ${fmtT(Math.max(0, (e.fim - Date.now()) / 1000))}</small><span class="prog"><i style="width:${pct}%"></i></span></span></span>`; }
+  return `<span class="buff enc"><img class="pxi" src="img/i_cesto.png" alt=""><span><b>Encomenda:</b> ${esc(ENC[e.tipo].txt(e.alvo))} <small>· ${esc(e.tipo === 'ganhar' ? pct + '%' : feito + '/' + e.alvo)} · ${fmtT(Math.max(0, (e.fim - Date.now()) / 1000))}</small><span class="prog"><i style="width:${pct}%"></i></span></span></span>`; }
 
 // álbum do sítio (Melvor Idle): coleção com porcentagem
 const JOANINHAS_ALBUM = [['farta', 'Safra farta'], ['sol', 'Sol forte'], ['mutirao', 'Mutirão'], ['chuva', 'Chuva de moedas'], ['adubo', 'Adubo mágico'], ['ouro', 'Joaninha dourada']];
@@ -1495,7 +1519,7 @@ function decosPadrao() { return [{ t: 'cerejeira', x: 0.7, y: 5.2 }, { t: 'cerej
 function lugarLivre(w = 1, h = 1) { const cl = clareira(); for (let r = 0; r < 30; r++) for (let k = 0; k < 40; k++) { const x = Math.round(2 + Math.cos(k) * r * 0.8), y = Math.round(6 + Math.sin(k) * r * 0.8); if (x < cl.x0 + 1 || x > cl.x1 - 2) continue; if (posValida({ x0: x, y0: y, x1: x + w, y1: y + h }, null)) return [x + 0.5 * w, y + 0.5 * h]; } return [2, 6]; }
 function compraDeco(id) { const d = DECO[id], cst = custoDeco(d); if (!isFinite(cst) || S.saldo < cst) { som('erro'); return false; } S.saldo -= cst; const [x, y] = d.rio ? [8.5, -3.6] : lugarLivre(d.w, d.h); S.decos.push({ t: id, x, y }); som('compra'); vibra(15); brotar.push([x, y]); aviso(`${d.nome} colocado! Use Obras para mudar de lugar.`); salvar(); return true; }
 function desenhaDecos(itens, s) {
-  (S.decos || []).forEach((d, i) => { const D = DECO[d.t]; if (!D) return; itens.push({ d: d.x + d.y + (D.rio ? -2 : 0), f: () => { const [px, py0] = proj(d.x, d.y), lv = D.rio ? 0 : levanta('deco', i); if (lv) sombraLevanta(px, py0, s, 16); const py = py0 - lv * s; if (!D.rio) c.fillStyle = 'rgba(20,40,10,.18)', c.beginPath(), c.ellipse(px, py, 14 * s, 6 * s, 0, 0, 7), c.fill(); DES.spr(c, d.t, px, py, s, 1, 'v' in d ? d.v : (i % 2 === 1 && d.t === 'cerejeira')); alvos.push({ ...DES.caixaSpr(d.t, px, py, s), tipo: 'deco', i, x: d.x, y: d.y }); } }); });
+  (S.decos || []).forEach((d, i) => { const D = DECO[d.t]; if (!D) return; itens.push({ d: d.x + d.y + (D.rio ? -2 : 0), f: () => { const [px, py0] = proj(d.x, d.y), lv = D.rio ? 0 : levanta('deco', i); if (lv) sombraLevanta(px, py0, s, 16); const py = py0 - lv * s; if (!D.rio) c.fillStyle = 'rgba(20,40,10,.18)', c.beginPath(), c.ellipse(px, py, 14 * s, 6 * s, 0, 0, 7), c.fill(); const vd = 'v' in d ? d.v : (i % 2 === 1 && d.t === 'cerejeira'); DES.spr(c, d.t, px, py, s, 1, vd); alvos.push({ ...DES.caixaSpr(d.t, px, py, s), r: DES.retSpr(d.t, px, py, s, 1, vd), tipo: 'deco', i, x: d.x, y: d.y }); } }); });
 }
 // lampiões acendem à noite
 function luzDecos(a, s, luz) { for (const d of S.decos || []) if (d.t === 'd_lampiao') { const [px, py] = proj(d.x, d.y); luz(px, py - 40 * s, 70 * s, a * .7, '255,200,110'); } }
@@ -1532,6 +1556,12 @@ function desfazObras() { if (!histObras.length) return false; const f = JSON.par
 let obrasSel = null; // o que foi tocado por último no modo Obras (para o botão Girar)
 function entraObras(on) { obras = on; arrasto = null; obrasSel = null; histObras.length = 0; $('btDesfazer').disabled = true; setTimeout(reguaHud, 0); document.body.classList.toggle('obras', on); $('barraObras').hidden = !on; $('btGirar').disabled = true; if (!on) { salvar(); chaoCache = null; } }
 function pegaNoMundo(sx, sy) { const [wx, wy] = telaParaMundo(sx, sy);
+  // pelo desenho (regras/acerto.js): enfeite, construção ou casinha que aparece na frente no ponto tocado
+  { const a = acerta(alvos.filter(q => q.r && ((q.tipo === 'deco' && S.decos[q.i]) || (q.tipo === 'prod' && q.zona) || (q.tipo === 'casa' && (q.zid || q.casaPrincipal)))), sx, sy, opcoesAcerto());
+    if (a && a.tipo === 'deco') { const d = S.decos[a.i]; return { deco: a.i, ox: wx - d.x, oy: wy - d.y }; }
+    if (a && a.tipo === 'prod') return { item: { z: a.zona, i: a.i }, ox: wx - a.x, oy: wy - a.y };
+    if (a && a.casaPrincipal) return { item: { z: 'casa', i: 0 }, ox: wx - a.x, oy: wy - a.y };
+    if (a && a.tipo === 'casa') { const b = caixaZona(a.zid); return { zona: a.zid, ox: wx - b.x0, oy: wy - b.y0 }; } }
   for (let i = (S.decos || []).length - 1; i >= 0; i--) { const d = S.decos[i], D = DECO[d.t] || {}, w = D.w || 1, h = D.h || 1; if (Math.abs(wx - d.x) < w / 2 + 0.3 && Math.abs(wy - d.y) < h / 2 + 0.3) return { deco: i, ox: wx - d.x, oy: wy - d.y }; }
   // construções uma a uma (a mais da frente primeiro)
   const cand = []; for (const z of Object.keys(ZONAS).filter(zonaAtiva)) if (ZONAS[z].itens) itensZona(z).forEach(([x, y], i) => { const b = caixaItem(z, x, y); if (wx > b.x0 - 0.2 && wx < b.x1 + 0.2 && wy > b.y0 - 0.2 && wy < b.y1 + 0.2) cand.push({ item: { z, i }, ox: wx - x, oy: wy - y, d: x + y }); });
@@ -2014,6 +2044,6 @@ function trabalhaFuncionarios() {
 
 // inicia por último: todas as constantes do arquivo já existem
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? {});
-if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { desenhaLista, TERRENO_MAX, chao, ampliaTerreno, escolheHeroi, saudacao, podeLago, lanca, puxarEm, janelaPesca, sorteiaPeixe, peixes: () => PEIXES, contratarPescador, especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo, fmt, hoje, abreArvore, abreMenu, proximaSementeEm };
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { carregar, avisosSave: () => avisosSave, poeZoom: z => { zoom = z; }, desenha, acertaEm: (x, y) => acerta(alvos, x, y, opcoesAcerto()), alvos: () => alvos, obrasSel: v => { if (v !== undefined) obrasSel = v; return obrasSel; }, desenhaLista, TERRENO_MAX, chao, ampliaTerreno, escolheHeroi, saudacao, podeLago, lanca, puxarEm, janelaPesca, sorteiaPeixe, peixes: () => PEIXES, contratarPescador, especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo, fmt, hoje, abreArvore, abreMenu, proximaSementeEm };
 
 }

@@ -92,6 +92,11 @@
     else c.drawImage(im, x - w / 2, y - d.ay * e, w, h);
     return true;
   }
+  // retângulo de tela do sprite desenhado por spr() com os mesmos argumentos (para o acerto pelo desenho, regras/acerto.js)
+  function retSpr(n, x, y, s, k = 1, flip = false) {
+    const im = IMG[n], d = SPR[n]; if (!im || !im.complete || !im.naturalWidth || d.ay === 'a') return null;
+    const e = d.s * s * k; return { n, x: x - im.naturalWidth * e / 2, y: y - d.ay * e, w: im.naturalWidth * e, h: im.naturalHeight * e, flip: !!flip };
+  }
   const carregado = () => faltam === 0;
   // caixa de toque de um sprite já desenhado no chão (x,y)
   function caixaSpr(n, x, y, s, k = 1, larg = 0.36) {
@@ -120,5 +125,5 @@
     fn(c, 28, yb, esc, 0, 1);
   }
 
-  raiz.DES = { TW, TH, D, losango, icone, spr, IMG, carregado, caixaSpr, SPR };
+  raiz.DES = { TW, TH, D, losango, icone, spr, IMG, carregado, caixaSpr, retSpr, SPR };
 })(window);
