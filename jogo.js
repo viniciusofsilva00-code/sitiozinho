@@ -1,6 +1,11 @@
 // Sitiozinho — protótipo da rodada 1b. Fazenda isométrica (visual de fazendinha) com dinâmica de clicker.
+// Módulo ES (carregado por src/main.js). desenho.js ainda é script comum e deixa window.DES pronto antes.
+import { ECON as E } from './src/regras/economia.js';
+import { ARVORE as A } from './src/regras/arvore.js';
+// números de equilíbrio (custos, tempos, multiplicadores, tetos): todos em src/dados/equilibrio.js
+import { ADUBO_NIVEL, ADUBO_CUSTO, TEMPO_MIN, PLANTA_NIVEL_MAX, PLANTA_XP_DIV, PLANTA_MULT_NIVEL, MIN_HERANCA, HERANCA_DIV, BONUS_DESAFIO, NIVEL_FAZENDA_BASE, NIVEL_FAZENDA_CRESC, CUSTO_CONSTR, MAX_EVOL, FAIXAS, MULT_NIVEL, BICHOS_POR_NIVEL, NIVEIS_POR_FAIXA, EVOL_CRESC, EVOL_MULT, EVOL_VEICULO, EVOL_VEICULO_CRESC, TERRENO_MAX, TERRENO_CUSTO, TERRENO_CRESC, PAIOL_CAP, PAIOL_CAP_CRESC, PAIOL_CUSTO, PAIOL_CUSTO_CRESC, PAIOL_CUSTO_SEG, PAIOL_CUSTO_SEG_CRESC, ATRAVESSADOR_MIN, ATRAVESSADOR_SEG, PAIS_Q, SEM_MUT, CHANCE_TIER, CRUZA_FALHA, CRUZA_CHANCE_MAX, CRUZA_TEMPO_MULT, CRUZA_TEMPO_MIN, CRUZA_TEMPO_MAX, VAGA_CRUZA_MIN, VAGA_CRUZA_SEG, VAGA_CRUZA_CRESC, FOGAO_SEG, SALADA_SEG, BONUS_DECO, MAX_BONUS_DECO, DECO_CRESC, FUNC_BASE_GALINHEIRO, FUNC_BASE_MULT, ROCA_INTERVALO, ROCA_K, PESC_INT, PESC_K, PESCADOR_BASE } from './src/dados/equilibrio.js';
 {
-const E = window.ECON, A = window.ARVORE, { TW, TH, D, icone } = window.DES;
+const { TW, TH, D, icone } = window.DES;
 // ---------- pomar: espécies de fruta (liberadas pelo nível do pomar) e frutas mutantes (estufa de cruzamento) ----------
 const FRUTAS = [
   { id: 'fr_laranja', nome: 'Laranja', nv: 1, mult: 1 }, { id: 'fr_manga', nome: 'Manga', nv: 3, mult: 1.3 }, { id: 'fr_goiaba', nome: 'Goiaba', nv: 6, mult: 1.7 },
@@ -106,8 +111,8 @@ const custoArar = () => (desafio('quintal') && S.qtdCanteiros >= 8) ? Infinity :
 const velCresc = () => (tem('t2') ? 1.25 : 1) * (tem('t6') ? 1.25 : 1) * (S.tipo === 'roca' ? 1.25 : 1);
 const multColheita = () => (tem('t4') ? 1.5 : 1) * (tem('t6') ? 2 : 1) * (S.tipo === 'roca' ? 3 : 1);
 // nível da fazenda pela produção acumulada na vida (barra de experiência)
-const nivelDe = tot => Math.max(1, Math.floor(Math.log(tot / 50 + 1) / Math.log(2.2)) + 1);
-const totalDoNivel = n => (Math.pow(2.2, n - 1) - 1) * 50;
+const nivelDe = tot => Math.max(1, Math.floor(Math.log(tot / NIVEL_FAZENDA_BASE + 1) / Math.log(NIVEL_FAZENDA_CRESC)) + 1);
+const totalDoNivel = n => (Math.pow(NIVEL_FAZENDA_CRESC, n - 1) - 1) * NIVEL_FAZENDA_BASE;
 const nivel = () => nivelDe(S.totalVida);
 const offline = () => ({ fracao: tem('o6') ? 1 : tem('o5') ? 0.9 : tem('o3') ? 0.75 : tem('o1') ? 0.6 : E.OFFLINE.fracao, horas: tem('o4') ? 24 : tem('o2') ? 12 : E.OFFLINE.maxHoras });
 function ganhar(v) { S.saldo += v; S.totalSafra += v; const antes = S.totalVida; S.totalVida += v; if (antes < 1e6 && S.totalVida >= 1e6 && !S.dividaPaga) { S.dividaPaga = true; setTimeout(() => { aviso('Dívida com o banco paga! Agora o sítio é todo seu, e o céu é o limite.'); som('fita'); vibra([20, 40, 20]); }, 0); } }
@@ -283,7 +288,6 @@ const ZONAS = {
 };
 // construções: cada uma é comprada uma vez e o jogador escolhe onde fica; os bichos só vêm depois dela
 const ZONA_CONSTR = { pintinho: 'galinheiro', galinha: 'galinheiro', porco: 'chiqueiro', vaca: 'curral', pomar: 'pomar', colmeia: 'apiario', estufa: 'estufas', moinho: 'moinhos', trator: 'celeiro', cooperativa: 'celeiro' };
-const CUSTO_CONSTR = { galinheiro: 60, chiqueiro: 3000, curral: 4e4, pomar: 6e5, apiario: 8e6, estufas: 1.2e8, moinhos: 2e9, celeiro: 3e10 };
 const zonaAtiva = z => !z || z === 'casa' || !!(S.construido && S.construido[z]);
 const ZONA_DE = { pomar: 'pomar', colmeia: 'apiario', estufa: 'estufas', moinho: 'moinhos', cooperativa: 'celeiro' };
 const posZona = id => (S.zonas && S.zonas[id]) || ZONAS[id].pos;
@@ -409,13 +413,13 @@ function flutua(wx, wy, txt, cor, alto = 30, leve = false) { flut.push({ wx, wy,
 // ---------- canteiros ----------
 const semente = id => E.SEMENTES.find(s => s.id === id) || FRUTA_ID[id] || PEIXE_ID[id];
 // adubos: 4 por planta, cada um divide o tempo por 2; pedem nível da planta e custam N colheitas dela; nunca abaixo de 5 s
-const ADUBO_NIVEL = [3, 10, 20, 35], ADUBO_CUSTO = [30, 120, 500, 2000], ADUBO_NOME = ['Esterco curtido', 'Adubo de minhoca', 'Compostagem', 'Adubo da vó'], TEMPO_MIN = 5;
+const ADUBO_NOME = ['Esterco curtido', 'Adubo de minhoca', 'Compostagem', 'Adubo da vó'];
 const aduboDe = id => { let k = 0; while (temM(`adubo:${id}:${k + 1}`)) k++; return k; };
 function tempoPlanta(s) { return Math.max(TEMPO_MIN, s.tempo / velCresc() / Math.pow(2, aduboDe(s.id))); }
 const custoSemente = s => Math.ceil(Math.max(s.minimo, porSegSemBuff() * s.custoSeg));
 // nível de cada planta: sobe colhendo (cada nível rende +10% naquela planta), até 50
-const nivelPlanta = id => Math.min(50, 1 + Math.floor(Math.sqrt(((S.plantaXp || {})[id] || 0) / 3)));
-const multPlanta = id => Math.pow(1.1, nivelPlanta(id) - 1);
+const nivelPlanta = id => Math.min(PLANTA_NIVEL_MAX, 1 + Math.floor(Math.sqrt(((S.plantaXp || {})[id] || 0) / PLANTA_XP_DIV)));
+const multPlanta = id => Math.pow(PLANTA_MULT_NIVEL, nivelPlanta(id) - 1);
 const recompSemente = s => Math.max(s.minRecomp, porSegSemBuff() * s.recompSeg) * multColheita() * fxArv('colheita') * fxArv('planta:' + s.id) * multPlanta(s.id);
 // cruzamento: plantar num canteiro vazio entre (4 lados) duas plantas diferentes pode gerar a mutante daquele par
 const MUTANTES = [...E.SEMENTES.filter(x => x.mutante), ...FRUTAS.filter(x => x.mutante)];
@@ -763,8 +767,12 @@ function tocar(x, y) {
 // ---------- loja ----------
 let aba = 'prod', lote = 1;
 // quantos comprar de uma vez: 1, 10, 100 ou o máximo que o dinheiro (e o espaço) permitem
-function nLote(p) { if (lote !== 'max') return lote; let lo = 0, hi = 1; while (hi < 1e6 && S.saldo >= custoProd(p, hi)) { lo = hi; hi *= 2; }
-  while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (S.saldo >= custoProd(p, m)) lo = m; else hi = m; } return Math.max(1, lo); }
+function nLote(p) { if (lote !== 'max') return lote; const u = custoProd(p, 1); if (!isFinite(u)) return 1;
+  // estimativa pela fórmula fechada; o ajuste final cobre o arredondamento para cima do preço e o limite de espaço
+  let n = Math.min(1e6, E.nMaxLote(u, S.saldo), Math.max(0, capDe(p.id) - S.possui[p.id]));
+  while (n > 0 && S.saldo < custoProd(p, n)) n--;
+  while (n < 1e6 && S.saldo >= custoProd(p, n + 1)) n++;
+  return Math.max(1, n); }
 // quanto cada compra melhora: simula a compra e mede a diferença (e em quanto tempo se paga)
 function valorCompra(p) { const n = nLote(p), cst = custoProd(p, n); if (!isFinite(cst)) return { ganho: 0, paga: Infinity }; const a = porSegSemBuff(); S.possui[p.id] += n; const d = porSegSemBuff() - a; S.possui[p.id] -= n; return { ganho: d, paga: d > 0 ? cst / d : Infinity }; }
 function valorMelhoria(id, cst) { const a = porSegSemBuff(), t0 = valorToque(); S.melhorias.push(id); const d = porSegSemBuff() - a, dt = valorToque() - t0; S.melhorias.pop();
@@ -787,7 +795,7 @@ function desenhaLista() {
     }
   } else if (aba === 'cant') {
     const cst = custoArar(), cheio = S.qtdCanteiros >= E.CANTEIRO.max;
-    const ct = custoTerreno(), tMax = (S.terreno || 0) >= TERRENO_MAX; h = `<button class="item ${!tMax && S.saldo >= ct ? 'pode' : ''}" data-terreno="1" ${tMax ? 'disabled' : ''}><canvas data-ic="mata"></canvas><span><span class="nome">Ampliar terreno</span><span class="sub">A mata recua e a fazenda cresce nos lados e no fundo: mais espaço para cercados e enfeites. Ampliações: ${S.terreno || 0} de ${TERRENO_MAX}.</span><span class="preco">${tMax ? 'Tamanho máximo' : `<img class="pxi mini" src="img/moeda.png" alt="">${fmt(ct)}`}</span></span></button>` + `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} canteiros em ${Math.ceil(S.qtdCanteiros / 16)} talhão(ões); a roça cresce sem limite, abrindo a mata.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
+    const ct = custoTerreno(), tMax = (S.terreno || 0) >= TERRENO_MAX; h = `<button class="item ${!tMax && S.saldo >= ct ? 'pode' : ''}" data-terreno="1" ${tMax ? 'disabled' : ''}><canvas data-ic="mata"></canvas><span><span class="nome">Ampliar terreno</span><span class="sub">A fazenda cresce nos lados e no fundo: mais espaço para cercados e enfeites. Ampliações: ${S.terreno || 0} de ${TERRENO_MAX}.</span><span class="preco">${tMax ? 'Tamanho máximo' : `<img class="pxi mini" src="img/moeda.png" alt="">${fmt(ct)}`}</span></span></button>` + `<button class="item ${!cheio && S.saldo >= cst ? 'pode' : ''}" data-arar="1" ${cheio ? 'disabled' : ''}><canvas data-ic="rabanete"></canvas><span><span class="nome">Arar canteiro</span><span class="sub">Mais terra para plantar. Você tem ${S.qtdCanteiros} canteiros em ${Math.ceil(S.qtdCanteiros / 16)} talhão(ões); a roça cresce sem limite.</span></span><span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${cheio ? '—' : fmt(cst)}</span></button>` +
       E.SEMENTES.map(s => `<div class="item" style="${nivel() >= s.nivel ? '' : 'opacity:.5'}"><canvas data-ic="${s.id}"></canvas><span><span class="nome">${s.nome}</span><span class="sub">${nivel() >= s.nivel ? `${fmtT(s.tempo / velCresc())} · semente ${fmt(custoSemente(s))} · colhe ~${fmt(recompSemente(s))}. ${s.desc}` : `Libera no nível ${s.nivel}`}</span></span></div>`).join('');
   } else if (aba === 'evol') {
     h = `<p class="dica">São 50 níveis. Cabem 10 de cada bicho por nível: comprou 10, evolui para abrir mais 10. No nível 50 os bichos não têm limite. Cada nível multiplica a produção por 1,6. A cada 7 níveis a construção muda de cara e cresce: precisa de espaço livre em volta. Na virada de safra tudo volta ao nível 1.</p>` + Object.keys(EVOL).filter(evolVisivel).map(z => { const n = nivelEvol(z), cst = custoEvol(z), max = n >= maxEvolDe(z), muda = !max && (EVOL[z].veiculo || faixaEvol(n + 1) > faixaEvol(n)); return `<button class="item ${!max && S.saldo >= cst ? 'pode' : ''}" data-evol="${z}"><canvas data-ic="${icEvol(z, n)}"></canvas><span><span class="nome">${nomeEvol(z, n)} <b class="estrelas">${txtNivel(z, n)}</b></span><span class="sub">${max ? 'Nível máximo.' : `${muda ? 'Vira ' + nomeEvol(z, n + 1) + ' · ' : ''}${EVOL[z].veiculo ? 'feira rende x2' : 'produção x1,6 · ' + txtCap(n + 1) + (muda ? ' · cresce' : '')}`}</span>${max ? '' : `<span class="preco"><img class="pxi mini" src="img/moeda.png" alt="">${fmt(cst)}</span>`}</span></button>`; }).join('');
@@ -846,7 +854,7 @@ function abreMenu() {
   $('fitas').onclick = ev => { const f = ev.target.closest('.fita'); if (f) $('fitaNome').textContent = f.getAttribute('aria-label'); };
   $('fitas').innerHTML = FITAS.map(f => `<div class="fita ${S.fitas.includes(f.id) ? '' : 'nao'}" title="${f.nome}" role="img" aria-label="${f.nome}${S.fitas.includes(f.id) ? '' : ' (ainda não)'}"><img class="pxi fita-ic" src="img/${iconeFita(f.id)}.png" alt=""><img class="pxi fita-laco" src="img/i_fita.png" alt=""></div>`).join('');
   const g = ganhoRenascer();
-  $('txtPrest').innerHTML = `Virar a safra zera moedas, bichos, construções, melhorias e canteiros. Ficam as fitas, o Almanaque do Sítio e você ganha <b>${g} semente${g === 1 ? '' : 's'} de ouro</b>: cada uma dá +${Math.round(bonusSemente() * 100)}% de produção para sempre e compra galhos na árvore. ` + (g < 1 ? `A próxima semente vem com ${fmt(Math.pow(S.sementes + 1, 3) * E.PRESTIGIO_DIV)} juntadas na vida.` : '');
+  $('txtPrest').innerHTML = `Virar a safra zera moedas, bichos, construções, melhorias e canteiros. Ficam as fitas, o Almanaque do Sítio e você ganha <b>${g} semente${g === 1 ? '' : 's'} de ouro</b>: cada uma dá +${Math.round(bonusSemente() * 100)}% de produção para sempre e compra galhos na árvore. ` + (g < 1 ? `A próxima semente vem com ${fmt(proximaSementeEm())} juntadas na vida.` : '');
   $('txtDesafios').innerHTML = S.renascimentos ? DESAFIOS.map(d => `<div class="desafio ${S.desafiosFeitos.includes(d.id) ? 'feito' : ''}"><b>${d.nome}</b>${S.desafio === d.id ? ' <small class="tag">em andamento</small>' : S.desafiosFeitos.includes(d.id) ? ' <small class="tag">vencido</small>' : ''}<br><small>${d.regra} Meta: ${fmt(d.meta)} numa safra.</small></div>`).join('') + `<p class="dica">Cada desafio vencido dá +${BONUS_DESAFIO * 100}% de produção para sempre (${S.desafiosFeitos.length}/${DESAFIOS.length}). Você escolhe um na virada de safra.</p>` : '<p class="dica">Liberam depois da primeira virada de safra.</p>';
   $('txtHeranca').innerHTML = textoHeranca(); $('btHeranca').hidden = ganhoHeranca() < 1;
   $('btPrest').textContent = g >= 1 ? `Virar a safra (+${fmt(g)} sementes de ouro)` : 'Virar a safra (ainda sem sementes de ouro)'; $('btPrest').classList.toggle('apagado', g < 1);
@@ -888,7 +896,7 @@ function layoutRamo(r) { if (layoutsRamo[r]) return layoutsRamo[r];
   resto.forEach((c, x) => c.forEach((id, m) => { pos[id] = { x, y: y0 + m }; })); if (resto.length) y0 += Math.max(...resto.map(c => c.length)) + 0.6;
   return (layoutsRamo[r] = { gs, pos, pai, linhas: y0, cols: Math.max(1, ...blocos.map(b => b.cols)), blocos }); }
 const podeNoRamo = r => A.GALHOS.some(g => g.ramo === r && estadoGalho(g) === 'pode');
-function abreArvore(r) { modoRenascer = r; almSel = null; almPag = 'centro'; vpPronto = false; desenhaArvore(); if (!$('dlgArvore').open) $('dlgArvore').showModal(); }
+function abreArvore(r) { modoRenascer = r; almSel = null; almPag = 'centro'; vpPronto = false; if (!$('dlgArvore').open) $('dlgArvore').showModal(); desenhaArvore(); } // abre antes de desenhar: o contêiner precisa ter tamanho para centrar o mapa
 // ---------- Almanaque: uma árvore só, para arrastar e dar zoom. Centro = plantio e produção; cada direção = um setor ----------
 const ANG_CAM = { n: -90, ne: -45, e: 0, se: 45, s: 90, sw: 135, w: 180, nw: -135 };
 let mapaL = null, vpX = 0, vpY = 0, vpZ = 0.7, vpPronto = false;
@@ -1097,7 +1105,7 @@ function saveDemo() { const agora = Date.now(), ev = { galinheiro: 6, chiqueiro:
     arvore: ['raiz', 'tronco', 'forquilha', 'copa', 'b_galinha1', 'b_pintinho1', 'b_galinha2', 'm1', 'm2', 't1', 't2', 'f1', 'f2', 's1', 'o1', 'h1', 'pl_rabanete1', 'ob_galinheiro1', 'lib_cruza', 'lib_enxertia', 'lib_cozinha', 'lib_chuva', 'lib_encomendas', 'esp_vendedor', 'esp_melhorista'],
     qtdCanteiros: 20, nivelPaiol: 3, paiol: { rabanete: 24, milho: 18, abobora: 12, girassol: 6, jabuticaba: 4 }, sacola: { milho: 10, milhanete: 3 }, mutantes: ['milhanete', 'abomilho'],
     plantaXp: { rabanete: 900, milho: 400, abobora: 150, girassol: 40, jabuticaba: 12, milhanete: 20 }, albumS: ['rabanete', 'milho', 'abobora', 'girassol', 'jabuticaba', 'milhanete', 'abomilho'],
-    decos: [...decosPadrao(), { t: 'cruzador', x: 9, y: 17 }], libMigrado: true, liberados: LIBERA.map(l => l.id), ultSemente: 'milho', presenteDia: new Date().toDateString() }); }
+    decos: [...decosPadrao(), { t: 'cruzador', x: 9, y: 17 }], libMigrado: true, liberados: LIBERA.map(l => l.id), ultSemente: 'milho', presenteDia: hoje() }); }
 function iniciar(d) {
   if (DEMO && !localStorage.getItem(CHAVE) && !(d && d.v === 2)) d = saveDemo();
   carregar(d); tamanho(); centraliza(); montaBichos(); iconeSom(); atualizaTopo();
@@ -1237,8 +1245,6 @@ const RECEITAS = [
   { id: 'oleo', nome: 'Óleo de girassol', s: 'girassol', q: 6, desc: 'Vende na hora: 15 minutos de produção.' },
   { id: 'licor', nome: 'Licor de jabuticaba', s: 'jabuticaba', q: 4, desc: 'Chama uma joaninha dourada.' },
 ];
-// balanceamento: o fogão esfria entre uma receita e outra; a salada só adianta (antes terminava tudo e quebrava o jogo com jabuticaba)
-const FOGAO_SEG = 600, SALADA_SEG = 300;
 const fogaoFalta = () => Math.max(0, ((S.fogao || 0) - Date.now()) / 1000);
 function guardaNoPaiol(id, q = 1) { const a = S.paiol[id] || 0; S.paiol[id] = a + q; const r = RECEITAS.find(x => x.s === id); if (r && a < qRec(r) && S.paiol[id] >= qRec(r)) aviso(`Dá para fazer ${r.nome} na Cozinha!`); }
 const qRec = r => Math.ceil(r.q * (tem('f3') ? 0.75 : 1)), durRec = () => tem('f4') ? 2 : 1;
@@ -1292,8 +1298,11 @@ document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => abaMenu(b.
 $('btVirada').onclick = () => { abaMenu('safra'); abreMenu(); setTimeout(() => $('txtPrest').scrollIntoView({ block: 'center' }), 60); };
 // botões da Cozinha e da Feira: mostram quando há algo pronto
 // quanto falta para a próxima semente de ouro (indicador da virada de safra)
-function progressoVirada() { const g = ganhoRenascer(), mm = multMedalhas(), base = S.baseHeranca || 0, k = n => E.totalDoNivel(n / mm) + base;
-  const a = k(S.sementes + g), b = k(S.sementes + g + 1); return { g, pct: Math.max(0, Math.min(1, (S.totalVida - a) / (b - a))) }; }
+// total de moedas na vida em que sai a próxima semente de ouro (a mesma conta do menu e do botão lateral)
+const totalDaSemente = n => E.totalDoNivel(n / multMedalhas()) + (S.baseHeranca || 0);
+function proximaSementeEm() { return totalDaSemente(S.sementes + ganhoRenascer() + 1); }
+function progressoVirada() { const g = ganhoRenascer(), k = totalDaSemente;
+  const a = k(S.sementes + g), b = proximaSementeEm(); return { g, pct: Math.max(0, Math.min(1, (S.totalVida - a) / (b - a))) }; }
 function botoesExtras() {
   { const v = progressoVirada(), mostra = v.g >= 1 || S.renascimentos > 0 || S.totalVida >= E.PRESTIGIO_DIV * 0.05; $('btVirada').hidden = !mostra;
     if (mostra) { $('btVirada').classList.toggle('alerta', v.g >= 1); $('txtVirada').textContent = v.g >= 1 ? `+${fmt(v.g)} prontas` : `Próxima ${Math.floor(v.pct * 100)}%`; $('barVirada').style.width = (v.pct * 100).toFixed(1) + '%'; $('btVirada').title = 'Sementes de ouro para a virada de safra'; } }
@@ -1346,9 +1355,8 @@ const DESAFIOS = [
   { id: 'quintal', nome: 'Quintal', regra: 'No máximo 8 canteiros.', meta: 1e8 },
   { id: 'inflacao', nome: 'Inflação', regra: 'Bichos e canteiros custam o dobro.', meta: 1e9 },
 ];
-const BONUS_DESAFIO = 0.25;
 function desafio(id) { return S.desafio === id; }
-function multDesafios() { return 1 + (S.desafiosFeitos || []).length * 0.25; } // 0.25 = BONUS_DESAFIO (função para poder ser usada antes desta linha)
+function multDesafios() { return 1 + (S.desafiosFeitos || []).length * BONUS_DESAFIO; }
 function checaDesafio() {
   if (!S.desafio) return; const d = DESAFIOS.find(x => x.id === S.desafio);
   if (d && S.totalSafra >= d.meta) { S.desafiosFeitos.push(d.id); S.desafio = null; som('fita'); avisoLongo(`Desafio "${d.nome}" vencido! +${BONUS_DESAFIO * 100}% de produção para sempre. A regra acabou.`); salvar(); }
@@ -1366,8 +1374,7 @@ let faseVista = null;
 function checaFase() { const f = faseCasa(); if (faseVista && f !== faseVista) { avisoLongo(f === 'casa2' ? 'A casa cresceu: ganhou varanda e segundo andar!' : 'Sua casa virou um casarão de fazendeiro rico!'); som('fita'); } faseVista = f; }
 
 // Herança: segunda camada de renascimento. Passa o sítio para os netos e ganha medalhas da família.
-const MIN_HERANCA = 1000;
-const ganhoHeranca = () => S.sementes >= MIN_HERANCA ? Math.floor(Math.cbrt(S.sementes / 125)) : 0;
+const ganhoHeranca = () => S.sementes >= MIN_HERANCA ? Math.floor(Math.cbrt(S.sementes / HERANCA_DIV)) : 0;
 function multMedalhas() { return 1 + (S.medalhas || 0); }
 function passaHeranca() {
   const g = ganhoHeranca(); if (g < 1) return;
@@ -1482,9 +1489,8 @@ const DECOS = [
   { id: 'd_ponte', nome: 'Ponte do rio', custo: 1e9, ic: 'd_ponte', rio: true, dica: 'Vai sobre o rio.' },
 ];
 const DECO = Object.fromEntries(DECOS.map(d => [d.id, d]));
-const MAX_BONUS_DECO = 50;
-const multDecos = () => 1 + Math.min(MAX_BONUS_DECO, (S.decos || []).length) * 0.01;
-const custoDeco = d => d.unico && (S.decos || []).some(x => x.t === d.id) ? Infinity : Math.ceil(d.custo * Math.pow(1.6, (S.decos || []).filter(x => x.t === d.id).length));
+const multDecos = () => 1 + Math.min(MAX_BONUS_DECO, (S.decos || []).length) * BONUS_DECO;
+const custoDeco = d => d.unico && (S.decos || []).some(x => x.t === d.id) ? Infinity : Math.ceil(d.custo * Math.pow(DECO_CRESC, (S.decos || []).filter(x => x.t === d.id).length));
 function decosPadrao() { return [{ t: 'cerejeira', x: 0.7, y: 5.2 }, { t: 'cerejeira', x: 5.6, y: 0.7 }, { t: 'poco', x: 0.6, y: 2.6 }, { t: 'espantalho', x: 3.8, y: 12.6 }, { t: 'd_correio', x: 4.4, y: 6.6 }]; }
 function lugarLivre(w = 1, h = 1) { const cl = clareira(); for (let r = 0; r < 30; r++) for (let k = 0; k < 40; k++) { const x = Math.round(2 + Math.cos(k) * r * 0.8), y = Math.round(6 + Math.sin(k) * r * 0.8); if (x < cl.x0 + 1 || x > cl.x1 - 2) continue; if (posValida({ x0: x, y0: y, x1: x + w, y1: y + h }, null)) return [x + 0.5 * w, y + 0.5 * h]; } return [2, 6]; }
 function compraDeco(id) { const d = DECO[id], cst = custoDeco(d); if (!isFinite(cst) || S.saldo < cst) { som('erro'); return false; } S.saldo -= cst; const [x, y] = d.rio ? [8.5, -3.6] : lugarLivre(d.w, d.h); S.decos.push({ t: id, x, y }); som('compra'); vibra(15); brotar.push([x, y]); aviso(`${d.nome} colocado! Use Obras para mudar de lugar.`); salvar(); return true; }
@@ -1495,9 +1501,8 @@ function desenhaDecos(itens, s) {
 function luzDecos(a, s, luz) { for (const d of S.decos || []) if (d.t === 'd_lampiao') { const [px, py] = proj(d.x, d.y); luz(px, py - 40 * s, 70 * s, a * .7, '255,200,110'); } }
 
 // ---------- terreno: ampliar a clareira abre espaço para mais zonas e decorações ----------
-// limite: acima disso a imagem do chão passa do que o celular aguenta (~16 Mpx) e o jogo trava ao abrir
-const TERRENO_MAX = 8;
-const custoTerreno = () => Math.ceil(2e4 * Math.pow(12, S.terreno || 0));
+// TERRENO_MAX (equilibrio.js): acima disso a imagem do chão passa do que o celular aguenta (~16 Mpx) e o jogo trava ao abrir
+const custoTerreno = () => Math.ceil(TERRENO_CUSTO * Math.pow(TERRENO_CRESC, S.terreno || 0));
 function ampliaTerreno() { const c2 = custoTerreno(); if ((S.terreno || 0) >= TERRENO_MAX) { som('erro'); aviso('O terreno já está no tamanho máximo.'); return false; } if (S.saldo < c2) { som('erro'); return false; } S.saldo -= c2; S.terreno = (S.terreno || 0) + 1; som('fita'); vibra([20, 40, 20]); avisoLongo('Terreno ampliado! A mata recuou e a fazenda ficou maior.'); salvar(); return true; }
 
 // ---------- modo Obras: mover zonas e decorações pelo terreno ----------
@@ -1624,9 +1629,8 @@ const EVOL = {
   feira: { bichos: [], nomes: ['Caminhão da roça', 'Caminhão baú', 'Carreta', 'Carreta frigorífica', 'Comboio', 'Frota da feira', 'Ferrovia da roça', 'Império da logística'], spr: ['caminhao', 'caminhao2', 'carreta', 'carreta'], veiculo: true },
 };
 // 50 níveis por construção (10 bichos de cada por nível; no 50, sem limite), em 8 faixas de aparência (uma a cada 7 níveis); cada nível multiplica a produção por 1,6
-const MAX_EVOL = 49, FAIXAS = 8, MULT_NIVEL = 1.6;
-const faixaEvol = n => Math.min(FAIXAS - 1, Math.floor(n / 7));
-const capEvol = n => n >= MAX_EVOL ? Infinity : 10 * (n + 1); // compra 10 de cada, evolui; mais 10, evolui de novo; no nível 50 não tem limite
+const faixaEvol = n => Math.min(FAIXAS - 1, Math.floor(n / NIVEIS_POR_FAIXA));
+const capEvol = n => n >= MAX_EVOL ? Infinity : BICHOS_POR_NIVEL * (n + 1); // compra 10 de cada, evolui; mais 10, evolui de novo; no nível 50 não tem limite
 const maxEvolDe = z => EVOL[z].veiculo ? FAIXAS - 1 : MAX_EVOL;
 const nomeEvol = (z, n) => EVOL[z].nomes[EVOL[z].veiculo ? n : faixaEvol(n)];
 const txtNivel = (z, n) => isFinite(maxEvolDe(z)) ? `Nv ${n + 1}/${maxEvolDe(z) + 1}` : `Nv ${n + 1}`;
@@ -1641,10 +1645,10 @@ const sprEvol = z => EVOL[z].spr ? EVOL[z].spr[idxArte(z, nivelEvol(z))] : EVOL[
 const icEvol = (z, n) => EVOL[z].spr ? EVOL[z].spr[idxArte(z, n)] : EVOL[z].ic;
 function custoEvol(z) {
   const n = nivelEvol(z); if (n >= maxEvolDe(z)) return Infinity;
-  if (EVOL[z].veiculo) return Math.ceil(2e5 * Math.pow(1000, n));
+  if (EVOL[z].veiculo) return Math.ceil(EVOL_VEICULO * Math.pow(EVOL_VEICULO_CRESC, n));
   const base = Math.max(...EVOL[z].bichos.map(id => E.PRODUTORES.find(p => p.id === id).custo));
   const q = Math.max(capEvol(n), ...EVOL[z].bichos.map(id => S.possui[id] || 0)); // custa como os próximos bichos, e sobe a cada nível
-  return Math.ceil(base * Math.pow(1.15, q) * 3 * Math.pow(1.15, n) * fxArv('evol:' + z)); // curva medida em sim/simular2.mjs com 10 bichos por nível
+  return Math.ceil(base * Math.pow(EVOL_CRESC, q) * EVOL_MULT * Math.pow(EVOL_CRESC, n) * fxArv('evol:' + z)); // curva medida em sim/simular2.mjs com 10 bichos por nível
 }
 // só aparece o que o jogador já tem (ou o caminhão, depois de liberar a feira)
 const evolVisivel = z => EVOL[z].veiculo ? FEIRA_ATIVA && ((S.liberados || []).includes('feira') || (S.viagens || 0) > 0) : EVOL[z].bichos.some(id => S.possui[id] > 0);
@@ -1729,10 +1733,10 @@ function garanteConstr() { if (S.construido) return; S.construido = { casa: true
 
 // ---------- paiol: a colheita fica guardada; daqui vende, vira semente, vai para a cozinha ou para a estufa de cruzamento ----------
 const semPorColheita = () => tem('f5') ? 3 : 2;
-const capPaiol = () => Math.round(30 * Math.pow(1.6, S.nivelPaiol || 0) * fxArv('paiol'));
+const capPaiol = () => Math.round(PAIOL_CAP * Math.pow(PAIOL_CAP_CRESC, S.nivelPaiol || 0) * fxArv('paiol'));
 const ocupadoPaiol = () => Object.values(S.paiol || {}).reduce((a, q) => a + q, 0);
-const custoAmpliar = () => Math.ceil(Math.max(300 * Math.pow(5, S.nivelPaiol || 0), porSegSemBuff() * 90 * Math.pow(1.7, S.nivelPaiol || 0)));
-const custoAtravessador = () => Math.ceil(Math.max(2e4, porSegSemBuff() * 900));
+const custoAmpliar = () => Math.ceil(Math.max(PAIOL_CUSTO * Math.pow(PAIOL_CUSTO_CRESC, S.nivelPaiol || 0), porSegSemBuff() * PAIOL_CUSTO_SEG * Math.pow(PAIOL_CUSTO_SEG_CRESC, S.nivelPaiol || 0)));
+const custoAtravessador = () => Math.ceil(Math.max(ATRAVESSADOR_MIN, porSegSemBuff() * ATRAVESSADOR_SEG));
 const precoVenda = id => PEIXE_ID[id] ? Math.max(PEIXE_ID[id].min, porSegSemBuff() * PEIXE_ID[id].seg) * fxArv('peixe') * fxArv('venda') : FRUTA_ID[id] ? precoFrutaBase() * FRUTA_ID[id].mult * fxArv('venda') * fxArv('fruta') : recompSemente(semente(id)) * fxArv('venda');
 const especiesPomar = () => FRUTAS.filter(f => f.mutante ? (S.frutasMut || []).includes(f.id) : nivelEvol('pomar') + 1 >= f.nv - (tem('po_cedo') ? 3 : 0)).map(f => f.id);
 const especieAtual = () => FRUTA_ID[especiesPomar().includes(S.especiePomar) ? S.especiePomar : 'fr_laranja'];
@@ -1776,13 +1780,12 @@ $('listaPaiol').addEventListener('click', ev => { const b = ev.target.closest('b
   salvar(); abrePaiol(); contadores(); });
 
 // ---------- estufa de cruzamento: gasta 3 de cada planta do paiol; nem sempre dá certo ----------
-const PAIS_Q = 3, SEM_MUT = 3, CHANCE_TIER = [0, 0.12, 0.07, 0.04];
 const temCruzador = () => (S.decos || []).some(d => d.t === 'cruzador');
 const vagasCruza = () => 1 + (S.vagasCruza || 0);
-const custoVagaCruza = () => Math.ceil(Math.max(5e4, porSegSemBuff() * 600) * Math.pow(8, S.vagasCruza || 0));
+const custoVagaCruza = () => Math.ceil(Math.max(VAGA_CRUZA_MIN, porSegSemBuff() * VAGA_CRUZA_SEG) * Math.pow(VAGA_CRUZA_CRESC, S.vagasCruza || 0));
 const tierMut = m => 1 + Math.max(0, ...m.pais.map(p => { const pm = MUTANTES.find(x => x.id === p); return pm ? tierMut(pm) : 0; }));
-const chanceEstufa = m => Math.min(0.5, (CHANCE_TIER[Math.min(3, tierMut(m))] + 0.02 * ((S.cruzaFalhas || {})[m.id] || 0)) * fxArv('cruza') * (m.fruta ? fxArv('cruzafruta') : 1));
-const tempoCruza = m => Math.min(4 * 3600, Math.max(300, m.tempo * 3));
+const chanceEstufa = m => Math.min(CRUZA_CHANCE_MAX, (CHANCE_TIER[Math.min(3, tierMut(m))] + CRUZA_FALHA * ((S.cruzaFalhas || {})[m.id] || 0)) * fxArv('cruza') * (m.fruta ? fxArv('cruzafruta') : 1));
+const tempoCruza = m => Math.min(CRUZA_TEMPO_MAX, Math.max(CRUZA_TEMPO_MIN, m.tempo * CRUZA_TEMPO_MULT));
 let cruzaForcada = null; const forcaCruza = v => { cruzaForcada = v; };
 function iniciarCruza(mid, vaga) { const m = MUTANTES.find(x => x.id === mid); if (!m || !temCruzador()) return false; S.cruzas = S.cruzas || [];
   if (vaga >= vagasCruza() || S.cruzas[vaga]) return false; if (m.pais.some(p => (S.paiol[p] || 0) < PAIS_Q)) return false;
@@ -1833,7 +1836,7 @@ const FUNC_NIVEIS = [
   { ef: 'Ciclo 25% mais rápido e 10% de lote dobrado', k: 2e5 },
 ];
 const nivelFunc = z => (S.func && S.func[z]) || 0;
-function baseFunc(z) { if (z === 'galinheiro') return 250; const ps = EVOL[z].bichos.map(id => E.PRODUTORES.find(p => p.id === id).custo); return Math.round(5 * Math.max(...ps)); }
+function baseFunc(z) { if (z === 'galinheiro') return FUNC_BASE_GALINHEIRO; const ps = EVOL[z].bichos.map(id => E.PRODUTORES.find(p => p.id === id).custo); return Math.round(FUNC_BASE_MULT * Math.max(...ps)); }
 function custoFunc(z, n = nivelFunc(z) + 1) { if (n > FUNC_NIVEIS.length) return Infinity; return baseFunc(z) * FUNC_NIVEIS[n - 1].k * descontoMelh(); }
 const multFunc = z => { const n = nivelFunc(z); return (n >= 2 ? 2 : 1) * (n >= 4 ? 3 : 1); };
 const zonaDoBicho = id => Object.keys(PRODUCAO).find(z => EVOL[z].bichos.includes(id));
@@ -1935,9 +1938,8 @@ function lanca(isca, morde) { const I = ISCAS[isca] || ISCAS.nada;
 function puxarEm(agora) { if (!pesca) return null; const P = pesca; pesca = null;
   if (agora < P.morde) return 'cedo'; if (agora > P.morde + janelaPesca() * 1000) return 'escapou';
   const id = sorteiaPeixe(P.r, Math.random()), q = tem('pe_rede') && Math.random() < 0.25 ? 2 : 1; guardaPeixe(id, q); return id; }
-const PESC_INT = [30, 12, 5], PESC_K = [1, 20, 400];
 const nivelPescador = () => S.pescador || 0;
-const custoPescador = (n = nivelPescador() + 1) => n > PESC_K.length ? Infinity : 5000 * PESC_K[n - 1] * descontoMelh();
+const custoPescador = (n = nivelPescador() + 1) => n > PESC_K.length ? Infinity : PESCADOR_BASE * PESC_K[n - 1] * descontoMelh();
 function contratarPescador() { const n = nivelPescador() + 1, c = custoPescador(n); if (!isFinite(c) || !temLago() || S.saldo < c) return false; S.saldo -= c; S.pescador = n; return true; }
 let iscaSel = 'nada';
 function abrePesca() {
@@ -1978,7 +1980,6 @@ const FUNC_ROCA = {
   lavrador: { nome: 'Lavrador', fic: 'f_lavrador', maq: 'plantadeira', base: 2000, ef: 'Planta sozinho os canteiros vazios (com a semente escolhida).' },
   colhedor: { nome: 'Colhedor', fic: 'f_colhedor', maq: 'colheitadeira', base: 3000, ef: 'Colhe sozinho os canteiros prontos para o paiol.' },
 };
-const ROCA_INTERVALO = [20, 6, 2], ROCA_K = [1, 20, 400];
 const FUNC_ESP = {
   vendedor: { nome: 'Vendedor', fic: 'f_vendedor', saber: 'esp_vendedor', ef: 'Vende sozinho o que passar de 70% do paiol, a 80% do preço.' },
   melhorista: { nome: 'Melhorista', fic: 'f_melhorista', saber: 'esp_melhorista', ef: 'Colhe os cruzamentos prontos e recomeça o mesmo par.' },
@@ -2013,6 +2014,6 @@ function trabalhaFuncionarios() {
 
 // inicia por último: todas as constantes do arquivo já existem
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? {});
-if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { desenhaLista, TERRENO_MAX, chao, ampliaTerreno, escolheHeroi, saudacao, podeLago, lanca, puxarEm, janelaPesca, sorteiaPeixe, peixes: () => PEIXES, contratarPescador, especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo };
+if (/[?&]teste=1/.test(location.search)) window.SITIO_TESTE = { desenhaLista, TERRENO_MAX, chao, ampliaTerreno, escolheHeroi, saudacao, podeLago, lanca, puxarEm, janelaPesca, sorteiaPeixe, peixes: () => PEIXES, contratarPescador, especiesPomar, escolheEspecie, precoVenda, mutantes: () => MUTANTES, contratarRoca, custoRoca, trabalhaFuncionarios, zeraRelogio: () => { relogioFunc = {}; }, espAtivo, tempoCiclo, taxaZona, passaCiclos, prontoZona, colherZona, custoFunc, contratar, ganhoForaZonas, custoMaquina, comprarMaquina, podeBotaoRoca, migraFunc, nLote: id => nLote(E.PRODUTORES.find(p => p.id === id)), custoLote: (id, n) => custoProd(E.PRODUTORES.find(p => p.id === id), n), poeLote: n => { lote = n; }, melhoriasDisponiveis, tempoPlanta: s => tempoPlanta(s), ganhaToque, ganhoToquesPorSeg, sobeFervor, garanteDentro, capPaiol, ocupadoPaiol, custoAmpliar, ampliarPaiol, vender, venderTudo, virarSemente, custoSemente, compraDeco, iniciarCruza, colherCruza, chanceEstufa, forcaCruza, chanceCruza, centraNa, MUTANTES, parCruza, forcaMutacao, plantar, sementesDisponiveis, nivelPlanta, recompSemente, semente, colher, fxArv, A, soltaJoaninha, MAX_EVOL, capEvol, faixaEvol, custoEvol, evoluir, decosPadrao, construir, zonaAtiva, custoConstr, ararEm, casaLivre, caixaRoca, campo, entraArar, zonasQueTocam: f => [...Object.keys(ZONAS).filter(zonaAtiva).filter(z => ZONAS[z].itens ? itensZona(z).some(([x, y]) => f(caixaItem(z, x, y))) : f(caixaZona(z))), ...(S.decos || []).filter(d => { const D = DECO[d.t] || {}; return !D.rio && f({ x0: d.x - (D.w || 1) / 2, x1: d.x + (D.w || 1) / 2, y0: d.y - (D.h || 1) / 2, y1: d.y + (D.h || 1) / 2 }); })], zoom: () => zoom, proj, clareira, desfazObras, fotoObras, itensZona, selecionaEGira: sel => girar(sel), nivelEvol, capDe, custoEvol, evoluir, sprEvol, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorViagem: i => (porSegSemBuff() * VIAGENS[i].min * 60 * VIAGENS[i].fr + 50) * multFeira(), salvar, recomecarSafra, alvosDe: t => alvos.filter(a => a.tipo === t).map(a => a.z), centraEm: (x, y) => { const [px, py] = proj(x, y); camX += innerWidth / 2 - px; camY += innerHeight / 2 - py; }, bichosDe: id => bichos.filter(b => b.id === id).map(b => ({ x: b.x, y: b.y })), proj, clareira, centroZona: id => { const b = caixaZona(id); return proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); }, caixaZona, posValida, compraDeco, ampliaTerreno, entraObras, multDecos, S: () => S, novaEncomenda, toque: () => ganhaToque(3, 3), pegaJoaninha: f => { joaninha = { t: 0, dur: 9 }; pegaJoaninha(f); }, estadoCanteiro, prodDe, recomecarSafra, multTipo, cozinhar, mandaFeira, recebeFeira, comecaChuva, pegaFruta: () => { if (chuva && chuva.frutas[0]) pegaFruta(chuva.frutas[0], 100, 100); }, chuva: () => chuva, checaDesafio, custoArar, custoProd: id => custoProd(E.PRODUTORES.find(p => p.id === id), 1), valorToque, porSegSemBuff, ganhoRenascer, ganhoHeranca, faseCasa, campo, fmt, hoje, abreArvore, abreMenu, proximaSementeEm };
 
 }
